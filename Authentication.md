@@ -21,33 +21,39 @@ Who may sign in is decided entirely by your Access policies. `ALLOWED_EMAILS` an
 
 ### 1. Protect the hostname
 
-In Cloudflare Zero Trust, add a **self-hosted** Access application for the hostname Flarehook is served on, covering the whole hostname. Add an Allow policy for the people who should manage Flarehook, for example by email address.
+In Cloudflare Zero Trust, go to **Access → Applications → Add an application → Self-hosted**. Use the hostname Flarehook is served on (for example `flarehook.<subdomain>.workers.dev`) and leave the path empty so the application covers the whole hostname. Add an **Allow** policy for the people who should manage Flarehook, for example by email address.
+
+On a `workers.dev` hostname you can also turn on **Cloudflare Access** for the `workers.dev` route under **Workers & Pages → flarehook → Settings → Domains & Routes**. This also creates an application named "flarehook - Cloudflare Workers" for preview URLs. That application is harmless, but it is not the one whose AUD tag Flarehook needs.
 
 ### 2. Let webhooks through
 
-Webhook senders cannot sign in to Access, so the ingest path must bypass it. Add a second self-hosted application for the same hostname with the path `ingest/*`, and give it a policy with the **Bypass** action that includes everyone.
+Webhook senders cannot sign in to Access, so the ingest path must bypass it. Add a second self-hosted application for the same hostname with the path `ingest/`, and give it a policy with the **Bypass** action that includes **Everyone**.
 
-The more specific path takes precedence, so `/ingest/*` is open (and protected by source tokens) while the rest of the hostname requires Access.
+The more specific path takes precedence, so `/ingest/` is open (and protected by source tokens) while the rest of the hostname requires Access. If webhooks are redirected to a Cloudflare login page, the policy on this application is Allow instead of Bypass.
 
 ### 3. Set the variables
 
+Set these in **Workers & Pages → flarehook → Settings → Variables and Secrets** as **Text** variables. Flarehook does not define them in `wrangler.jsonc`, so deploys keep whatever you set in the dashboard.
+
 | Variable | Value |
 |---|---|
-| `AUTH_MODE` | `access` |
+| `AUTH_MODE` | `access` (this is also the default) |
 | `ACCESS_TEAM_DOMAIN` | Your team domain, for example `myteam.cloudflareaccess.com`. A leading `https://` and trailing `/` are ignored. |
 | `ACCESS_AUD` | The **Application Audience (AUD) Tag** of the application from step 1 |
 
-The team domain is shown in the Zero Trust settings. The AUD tag is shown in the settings of the Access application you created in step 1. Use the tag of that application, not of the bypass application.
+The team domain is shown under **Zero Trust → Settings**. Copy the AUD tag from the application you created in step 1, in **Zero Trust → Access → Applications**. Do not use the tag of the bypass application or of the preview URL application, and do not use the value shown in the Worker's own Access settings, which can belong to the preview URL application.
 
-```jsonc
-"vars": {
-  "AUTH_MODE": "access",
-  "ACCESS_TEAM_DOMAIN": "myteam.cloudflareaccess.com",
-  "ACCESS_AUD": "<application audience tag>"
-}
-```
+If you are unsure which tag is right, open the dashboard in a private window. The Cloudflare login URL you are redirected to contains a `meta` parameter; its middle part is base64-encoded JSON whose `aud` field is the tag Access will put in the token.
 
-Deploy again after changing the variables.
+### Checking the setup
+
+The dashboard shows a specific message when sign-in fails:
+
+| Message | Cause |
+|---|---|
+| No Cloudflare Access token reached Flarehook | No Access application covers the hostname, or its path is set to something other than empty. |
+| The Cloudflare Access token was rejected | `ACCESS_AUD` or `ACCESS_TEAM_DOMAIN` does not match the application that signed you in. |
+| Authentication is not configured correctly | `ACCESS_TEAM_DOMAIN` or `ACCESS_AUD` is not set. |
 
 Flarehook takes the user's email from the token. Tokens from Access service tokens carry no email; Flarehook uses their `common_name` instead, so a service token with a matching Service Auth policy can call the [admin API](Admin-API) from scripts.
 
