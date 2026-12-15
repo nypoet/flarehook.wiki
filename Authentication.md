@@ -1,0 +1,163 @@
+# Authentication
+
+The dashboard and the [admin API](Admin-API) (`/api/admin`) require sign-in. The ingest endpoint (`/ingest/<slug>`) does not use this sign-in: each source has its own token. See [Sending webhooks](Sending-Webhooks#passing-the-token).
+
+Flarehook supports two sign-in methods, chosen with the `AUTH_MODE` variable in `wrangler.jsonc`:
+
+| `AUTH_MODE` | Sign-in through |
+|---|---|
+| `access` (default) | Cloudflare Access, in front of the Worker |
+| `oidc` | Flarehook's built-in OpenID Connect login, with any OIDC identity provider |
+
+Any other value is treated as `access`.
+
+If the settings for the chosen mode are missing, admin requests fail with `500` and `authentication is not configured correctly`. The dashboard page itself still loads, but shows that error.
+
+## Cloudflare Access
+
+Cloudflare Access checks who you are before a request reaches the Worker. Flarehook then verifies the token Access attaches to the request (the `Cf-Access-Jwt-Assertion` header or the `CF_Authorization` cookie) against your team's signing keys, issuer and application audience.
+
+Who may sign in is decided entirely by your Access policies. `ALLOWED_EMAILS` and `ALLOWED_GROUPS` do not apply in this mode.
+
+### 1. Protect the hostname
+
+In Cloudflare Zero Trust, add a **self-hosted** Access application for the hostname Flarehook is served on, covering the whole hostname. Add an Allow policy for the people who should manage Flarehook, for example by email address.
+
+### 2. Let webhooks through
+
+Webhook senders cannot sign in to Access, so the ingest path must bypass it. Add a second self-hosted application for the same hostname with the path `ingest/*`, and give it a policy with the **Bypass** action that includes everyone.
+
+The more specific path takes precedence, so `/ingest/*` is open (and protected by source tokens) while the rest of the hostname requires Access.
+
+### 3. Set the variables
+
+| Variable | Value |
+|---|---|
+| `AUTH_MODE` | `access` |
+| `ACCESS_TEAM_DOMAIN` | Your team domain, for example `myteam.cloudflareaccess.com`. A leading `https://` and trailing `/` are ignored. |
+| `ACCESS_AUD` | The **Application Audience (AUD) Tag** of the application from step 1 |
+
+The team domain is shown in the Zero Trust settings. The AUD tag is shown in the settings of the Access application you created in step 1. Use the tag of that application, not of the bypass application.
+
+```jsonc
+"vars": {
+  "AUTH_MODE": "access",
+  "ACCESS_TEAM_DOMAIN": "myteam.cloudflareaccess.com",
+  "ACCESS_AUD": "<application audience tag>"
+}
+```
+
+Deploy again after changing the variables.
+
+Flarehook takes the user's email from the token. Tokens from Access service tokens carry no email; Flarehook uses their `common_name` instead, so a service token with a matching Service Auth policy can call the [admin API](Admin-API) from scripts.
+
+## OpenID Connect
+
+In OIDC mode Flarehook runs the sign-in itself, using the authorization code flow with PKCE. Visiting the dashboard without a session sends you to `/auth/login`, which redirects to your identity provider. After sign-in, the provider returns to `/auth/callback`, Flarehook checks the user against the allowlists and sets a session cookie valid for 12 hours. **Sign out** in the dashboard header ends the session.
+
+### 1. Register Flarehook with your identity provider
+
+Create a confidential OIDC client (also called an application or relying party) with:
+
+| Setting | Value |
+|---|---|
+| Redirect URI | `https://<your Flarehook host>/auth/callback` |
+| Grant type | Authorization code |
+| Client authentication | Client secret, sent with HTTP Basic (`client_secret_basic`) |
+| Scopes | `openid email profile`, plus whatever your provider needs for groups |
+
+Note the issuer URL, client ID and client secret.
+
+### 2. Set the variables
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `AUTH_MODE` | | `oidc` |
+| `OIDC_ISSUER` | | Issuer URL. Flarehook reads `<issuer>/.well-known/openid-configuration`. |
+| `OIDC_CLIENT_ID` | | Client ID |
+| `OIDC_SCOPES` | `openid email profile` | Space-separated scopes to request |
+| `OIDC_GROUPS_CLAIM` | `groups` | ID token claim that holds the user's groups |
+| `ALLOWED_EMAILS` | | Comma-separated email addresses allowed to sign in |
+| `ALLOWED_GROUPS` | | Comma-separated groups allowed to sign in |
+| `OIDC_ALLOW_ANY_USER` | `false` | `true` lets every user the provider authenticates sign in |
+
+```jsonc
+"vars": {
+  "AUTH_MODE": "oidc",
+  "OIDC_ISSUER": "https://auth.example.com/application/o/flarehook/",
+  "OIDC_CLIENT_ID": "<client id>",
+  "OIDC_SCOPES": "openid email profile",
+  "OIDC_GROUPS_CLAIM": "groups",
+  "ALLOWED_EMAILS": "admin@example.com",
+  "ALLOWED_GROUPS": "homelab-admins",
+  "OIDC_ALLOW_ANY_USER": "false"
+}
+```
+
+### 3. Set the secrets
+
+```sh
+pnpm exec wrangler secret put OIDC_CLIENT_SECRET
+openssl rand -base64 32 | pnpm exec wrangler secret put SESSION_SECRET
+```
+
+`SESSION_SECRET` signs the session cookie and must be at least 32 characters. Changing it signs everyone out.
+
+`OIDC_ISSUER`, `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET` and a long enough `SESSION_SECRET` are all required. If one is missing, `/auth/login` shows "Single sign-on is not configured correctly." and the Worker log names the missing settings.
+
+### Who may sign in
+
+A user may sign in when any of these is true:
+
+- `OIDC_ALLOW_ANY_USER` is `true`.
+- Their email address is in `ALLOWED_EMAILS`.
+- One of their groups (from the `OIDC_GROUPS_CLAIM` claim) is in `ALLOWED_GROUPS`.
+
+Comparisons ignore case. If you set none of the three, nobody can sign in.
+
+Only use `OIDC_ALLOW_ANY_USER` with a provider where every account is yours to manage. With a public provider such as Google it would let any account in.
+
+Flarehook also requires:
+
+- an `email` claim in the ID token, and
+- `email_verified` not set to `false`.
+
+Flarehook reads `email`, `name` and the groups claim from the **ID token**. It does not call the userinfo endpoint, so the provider must put these claims in the ID token.
+
+### Provider notes
+
+**Authentik.** Create an OAuth2/OpenID Provider with client type Confidential and the redirect URI above, then an Application that uses it. The issuer is `https://<authentik host>/application/o/<application slug>/`. Authentik's default `profile` scope includes a `groups` claim with the user's group names, so `ALLOWED_GROUPS` works with the default scopes.
+
+**Authelia.** Add a client under `identity_providers.oidc.clients` with the redirect URI above, `token_endpoint_auth_method: client_secret_basic`, and the scopes `openid`, `email`, `profile` and `groups`. Set `OIDC_SCOPES` to `openid email profile groups` to use group allowlists. The issuer is Authelia's base URL. Configure Authelia to include `email` and `groups` in the ID token, not only in the userinfo response.
+
+**Keycloak.** Create an OpenID Connect client in your realm with **Client authentication** turned on and the redirect URI under **Valid redirect URIs**. The issuer is `https://<keycloak host>/realms/<realm>`. Keycloak does not send groups by default: add a **Group Membership** mapper to the client with the token claim name `groups`, included in the ID token. Turn off **Full group path** so group names are compared without a leading `/`.
+
+**Pocket ID.** Create an OIDC client with the redirect URI above. The issuer is your Pocket ID base URL.
+
+**Google.** In Google Cloud Console, create an OAuth client ID of type **Web application** and add the redirect URI under **Authorized redirect URIs**. The issuer is `https://accounts.google.com`. Google does not send groups, so use `ALLOWED_EMAILS`, and never set `OIDC_ALLOW_ANY_USER` to `true`.
+
+For other providers, use the values from step 1. Any provider that publishes an OpenID Connect discovery document should work.
+
+### Sign-in errors
+
+| Message | Cause |
+|---|---|
+| Single sign-on is not configured correctly. | Missing OIDC settings, `SESSION_SECRET` shorter than 32 characters, or the discovery document could not be loaded |
+| The sign-in request expired or was not started here. | The sign-in took longer than 10 minutes, or the callback was opened without starting at `/auth/login` (for example a bookmarked callback URL) |
+| Could not complete sign-in with the identity provider. | The code exchange or ID token check failed. Common causes: wrong client secret, redirect URI mismatch, or `email_verified` set to `false`. The Worker log has the details. |
+| The identity provider did not return an email address. | No `email` claim in the ID token. Request the `email` scope and check the provider's claim settings. |
+| `<email>` is not allowed to use this Flarehook instance. | The user is not in `ALLOWED_EMAILS` or `ALLOWED_GROUPS` |
+
+The provider's own error, if it returns one to the callback, is shown as the message.
+
+## Local development
+
+`DEV_BYPASS_AUTH=true` in `.dev.vars` skips sign-in. You are signed in as `dev@localhost`.
+
+It only works for requests whose hostname is `localhost`, `127.0.0.1` or `[::1]`. On any other hostname, including a deployed Worker, it is ignored, so a variable set by mistake does not open the admin API. Do not set it in `wrangler.jsonc` all the same.
+
+To test OIDC locally, remove `DEV_BYPASS_AUTH` from `.dev.vars` and add `AUTH_MODE=oidc`, the OIDC variables, `OIDC_CLIENT_SECRET` and `SESSION_SECRET` there. Values in `.dev.vars` override the `vars` block during local development. The redirect URI is then `http://localhost:<port>/auth/callback`.
+
+## Cross-origin requests
+
+Admin requests that change data (anything other than `GET`, `HEAD` and `OPTIONS`) are rejected with `403` and `cross-origin request rejected` when they carry an `Origin` header from another site. This applies in every mode.
