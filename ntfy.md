@@ -57,5 +57,6 @@ Resolved alerts always use priority 3, whatever the severity of the incident. Th
 
 ## Limits
 
+- **The public ntfy.sh server and shared IP addresses.** ntfy.sh limits anonymous publishing per sending IP address. Cloudflare Workers send requests from addresses shared with many other Workers, so anonymous messages to ntfy.sh often fail with `429 limit reached: daily message quota reached`. Create an account on ntfy.sh, generate an access token and put it in **Access token**, so messages count against your account instead. A self-hosted ntfy server that is reachable from the internet avoids the problem entirely.
 - Flarehook does not shorten the message. Server-side message size limits apply.
 - A failed publish is logged with ntfy's response, for example `ntfy returned 401` or `ntfy returned 403` when the token is missing or wrong, or does not have write access to the topic.
