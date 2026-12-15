@@ -134,9 +134,6 @@ The [email destination](Email) sends through Cloudflare Email Routing using the 
 
 ```jsonc
 "send_email": [{ "name": "EMAIL" }],
-"vars": {
-  "EMAIL_FROM": ""
-}
 ```
 
 `EMAIL_FROM` is the default sender address for email destinations. A destination can override it with its own `from` field. If neither is set, email deliveries fail with `No sender address: set EMAIL_FROM or the destination's from`.
@@ -146,17 +143,11 @@ Email Routing has two requirements:
 - The sender address must be on a domain that uses Cloudflare Email Routing.
 - Every recipient must be a verified destination address in Email Routing for that domain. Add and verify the address in the Cloudflare dashboard under your domain's Email Routing settings before using it.
 
-Set `EMAIL_FROM` in the `vars` block of `wrangler.jsonc` and deploy again:
-
-```jsonc
-"vars": {
-  "EMAIL_FROM": "alerts@example.com"
-}
-```
+Set `EMAIL_FROM` as a **Text** variable in **Workers & Pages → flarehook → Settings → Variables and Secrets** in the Cloudflare dashboard, for example `alerts@example.com`. No new deploy is needed.
 
 ## Variables and secrets
 
-All configuration that is not managed in the dashboard lives in `wrangler.jsonc` (variables) and in Worker secrets.
+Instance settings that are not managed in the Flarehook dashboard are Worker variables and secrets. They are not part of `wrangler.jsonc`, so each deployment keeps its own values.
 
 | Name | Kind | Purpose |
 |---|---|---|
@@ -169,7 +160,9 @@ All configuration that is not managed in the dashboard lives in `wrangler.jsonc`
 | `OIDC_CLIENT_SECRET`, `SESSION_SECRET` | secrets | OpenID Connect client secret and session signing key |
 | `DEV_BYPASS_AUTH` | `.dev.vars` only | Skips sign-in on `localhost` |
 
-Change variables in the `vars` block of `wrangler.jsonc` and deploy again. Set secrets with `pnpm exec wrangler secret put <NAME>`. The authentication settings are explained on the [Authentication](Authentication) page.
+Set variables as **Text** variables in **Workers & Pages → flarehook → Settings → Variables and Secrets** in the Cloudflare dashboard. Set secrets there as **Secret**, or with `pnpm exec wrangler secret put <NAME>`. Changes take effect without a new deploy.
+
+`wrangler.jsonc` sets `"keep_vars": true`, so `pnpm run deploy` and the release workflow keep the variables you set in the dashboard. Variables you leave unset use the defaults in the code: `AUTH_MODE` is `access`, `OIDC_SCOPES` is `openid email profile` and `OIDC_GROUPS_CLAIM` is `groups`. The authentication settings are explained on the [Authentication](Authentication) page.
 
 ## Using the dashboard
 

@@ -2,7 +2,7 @@
 
 The dashboard and the [admin API](Admin-API) (`/api/admin`) require sign-in. The ingest endpoint (`/ingest/<slug>`) does not use this sign-in: each source has its own token. See [Sending webhooks](Sending-Webhooks#passing-the-token).
 
-Flarehook supports two sign-in methods, chosen with the `AUTH_MODE` variable in `wrangler.jsonc`:
+Flarehook supports two sign-in methods, chosen with the `AUTH_MODE` variable. Set it, like the other settings on this page, as a **Text** variable in **Workers & Pages → flarehook → Settings → Variables and Secrets** in the Cloudflare dashboard:
 
 | `AUTH_MODE` | Sign-in through |
 |---|---|
@@ -87,18 +87,17 @@ Note the issuer URL, client ID and client secret.
 | `ALLOWED_GROUPS` | | Comma-separated groups allowed to sign in |
 | `OIDC_ALLOW_ANY_USER` | `false` | `true` lets every user the provider authenticates sign in |
 
-```jsonc
-"vars": {
-  "AUTH_MODE": "oidc",
-  "OIDC_ISSUER": "https://auth.example.com/application/o/flarehook/",
-  "OIDC_CLIENT_ID": "<client id>",
-  "OIDC_SCOPES": "openid email profile",
-  "OIDC_GROUPS_CLAIM": "groups",
-  "ALLOWED_EMAILS": "admin@example.com",
-  "ALLOWED_GROUPS": "homelab-admins",
-  "OIDC_ALLOW_ANY_USER": "false"
-}
-```
+Set them in **Workers & Pages → flarehook → Settings → Variables and Secrets** as **Text** variables. Variables you leave out use the default. For example:
+
+| Variable | Example value |
+|---|---|
+| `AUTH_MODE` | `oidc` |
+| `OIDC_ISSUER` | `https://auth.example.com/application/o/flarehook/` |
+| `OIDC_CLIENT_ID` | `<client id>` |
+| `ALLOWED_EMAILS` | `admin@example.com` |
+| `ALLOWED_GROUPS` | `homelab-admins` |
+
+Changes apply without a new deploy, and later deploys keep them.
 
 ### 3. Set the secrets
 
@@ -160,9 +159,9 @@ The provider's own error, if it returns one to the callback, is shown as the mes
 
 `DEV_BYPASS_AUTH=true` in `.dev.vars` skips sign-in. You are signed in as `dev@localhost`.
 
-It only works for requests whose hostname is `localhost`, `127.0.0.1` or `[::1]`. On any other hostname, including a deployed Worker, it is ignored, so a variable set by mistake does not open the admin API. Do not set it in `wrangler.jsonc` all the same.
+It only works for requests whose hostname is `localhost`, `127.0.0.1` or `[::1]`. On any other hostname, including a deployed Worker, it is ignored, so a variable set by mistake does not open the admin API. Still, do not set it on a deployed Worker.
 
-To test OIDC locally, remove `DEV_BYPASS_AUTH` from `.dev.vars` and add `AUTH_MODE=oidc`, the OIDC variables, `OIDC_CLIENT_SECRET` and `SESSION_SECRET` there. Values in `.dev.vars` override the `vars` block during local development. The redirect URI is then `http://localhost:<port>/auth/callback`.
+To test OIDC locally, remove `DEV_BYPASS_AUTH` from `.dev.vars` and add `AUTH_MODE=oidc`, the OIDC variables, `OIDC_CLIENT_SECRET` and `SESSION_SECRET` there. Local development reads its variables from `.dev.vars`, not from the Cloudflare dashboard. The redirect URI is then `http://localhost:<port>/auth/callback`.
 
 ## Cross-origin requests
 

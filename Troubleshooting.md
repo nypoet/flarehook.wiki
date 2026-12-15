@@ -140,7 +140,7 @@ Common errors:
 
 | Error | Fix |
 |---|---|
-| `No sender address: set EMAIL_FROM or the destination's from` | Set `EMAIL_FROM` in `wrangler.jsonc` and deploy, or set **Sender** on the destination |
+| `No sender address: set EMAIL_FROM or the destination's from` | Set the `EMAIL_FROM` variable in the Worker's **Variables and Secrets** settings, or set **Sender** on the destination |
 | `Email binding is not configured` | Restore the `send_email` entry named `EMAIL` in `wrangler.jsonc` |
 | `Email: ...` | Cloudflare refused the message. Check that the **Recipient** is a verified destination address in Email Routing, and that the sender address is on the domain where Email Routing is enabled. |
 
