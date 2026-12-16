@@ -1,6 +1,7 @@
 **[Home](Home)**
 
-**Getting started**
+**Setup**
+- [Getting started](Getting-Started)
 - [Installation](Installation)
 - [Authentication](Authentication)
 - [Sending webhooks](Sending-Webhooks)
@@ -21,12 +22,10 @@
 - [Slack](Slack)
 - [Email](Email)
 
-**Concepts**
+**Reference**
 - [Routing rules](Routing-Rules)
 - [Deduplication](Deduplication)
 - [Alert format](Alert-Format)
-
-**Reference**
 - [Admin API](Admin-API)
 - [Limits and hardening](Limits-and-Hardening)
 - [Troubleshooting](Troubleshooting)

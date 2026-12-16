@@ -1,6 +1,6 @@
 # Limits and hardening
 
-This page lists the limits Flarehook enforces, the Cloudflare plan limits it is designed around, and how to protect the ingest endpoint against floods.
+Flarehook's own limits, the Cloudflare plan limits it is designed around, and how to protect the ingest endpoint against floods.
 
 ## Flarehook's own limits
 
@@ -18,7 +18,7 @@ This page lists the limits Flarehook enforces, the Cloudflare plan limits it is 
 
 ## Cloudflare Workers Free plan
 
-Flarehook is built to run on the Workers Free plan. The limits that matter are:
+The limits that matter on the Workers Free plan:
 
 | Limit | Free plan | How Flarehook stays within it |
 |---|---|---|
@@ -26,13 +26,14 @@ Flarehook is built to run on the Workers Free plan. The limits that matter are:
 | Requests per day | 100,000 | Every webhook, dashboard request and scheduled run counts. |
 | Subrequests per invocation | 50 | Scheduled runs make at most 30 outbound requests. One ingest request makes one request per destination. |
 | D1 rows written per day | 100,000 | Each accepted alert writes a few rows (state, log entry, digest queue). |
-| D1 storage | 5 GB | Old logs and state are removed by the [daily cleanup](Installation#scheduled-jobs). |
+| D1 rows read per day | 5 million | Each webhook and dashboard page reads a handful of rows. Over a daily read or write limit, D1 queries fail until the limit resets. |
+| D1 storage | 500 MB per database, 5 GB per account | Old logs and state are removed by the [daily cleanup](Installation#scheduled-jobs). |
 
-Plan limits change from time to time. Check Cloudflare's current Workers and D1 pricing pages if you are close to any of them.
+Plan limits change. If you are close to one, check Cloudflare's [Workers limits](https://developers.cloudflare.com/workers/platform/limits/) and [D1 limits](https://developers.cloudflare.com/d1/platform/limits/).
 
 ### Checking CPU time
 
-`wrangler.jsonc` enables Workers observability, so each request and scheduled run is logged. Open **Workers & Pages → flarehook → Logs** in the Cloudflare dashboard. Each event shows `cpuTimeMs` and `wallTimeMs`. `wallTimeMs` includes time spent waiting for D1 and for destinations, so it is normally much higher than `cpuTimeMs`.
+`wrangler.jsonc` enables Workers observability, so each request and scheduled run is logged. Open **Workers & Pages** → your Worker → **Observability** in the Cloudflare dashboard. Each event shows `cpuTimeMs` and `wallTimeMs`. `wallTimeMs` includes waiting for D1 and destinations, so it is normally much higher.
 
 If ingest requests come close to 10 ms of CPU, look at the payloads: very large bodies take longer to parse.
 
@@ -61,7 +62,7 @@ Retry-After: 60
 {"error":"rate limit exceeded"}
 ```
 
-Whether the sender tries again later depends on the service, so keep the limit well above what your services send in normal operation.
+Whether the sender retries depends on the service, so keep the limit well above normal traffic.
 
 ### What the limit does and does not do
 
@@ -70,7 +71,7 @@ Cloudflare's [rate limiting binding](https://developers.cloudflare.com/workers/r
 - Limits are counted separately in each Cloudflare location. A sender whose requests reach several locations gets the limit in each of them.
 - Counts are eventually consistent, so short bursts can go past the limit before requests are rejected.
 
-Treat it as a guard against a runaway sender, such as a misconfigured automation posting in a loop, not as a security boundary. Source tokens are what keep other people from sending alerts.
+Treat it as a guard against a runaway sender, such as an automation posting in a loop, not as a security boundary. Source tokens keep other people from sending alerts.
 
 ### Changing or turning it off
 
@@ -82,20 +83,22 @@ Deploy again after changing the block.
 
 ## WAF rate limiting rule
 
-For a stricter limit that applies before the Worker runs, add a WAF rate limiting rule. WAF rules belong to a zone, so this only works when Flarehook is served on a **custom domain** in one of your zones. They do not apply to `*.workers.dev` hostnames. If flood protection matters to you, serve Flarehook on a custom domain.
+A WAF rate limiting rule stops requests before they reach the Worker, so blocked requests do not count against your Workers request allowance. WAF rules belong to a zone, so this needs Flarehook on a [custom domain](FAQ#can-i-use-my-own-domain). They do not apply to `*.workers.dev`.
 
-In the Cloudflare dashboard, open the zone of the custom domain and go to **Security → WAF → Rate limiting rules**. Create a rule with:
+1. In the Cloudflare dashboard, open the zone of the custom domain and go to **Security rules**.
+2. Click **Create rule** → **Rate limiting rules**.
+3. Set:
 
-| Setting | Value |
-|---|---|
-| Expression | `(http.request.uri.path wildcard r"/ingest/*")`, or the equivalent `starts_with(http.request.uri.path, "/ingest/")` |
-| Characteristics | IP |
-| Rate | for example 60 requests per 10 seconds |
-| Action | Block, for 10 seconds |
+   | Setting | Value |
+   |---|---|
+   | Expression | `(http.request.uri.path wildcard r"/ingest/*")`, or the equivalent `starts_with(http.request.uri.path, "/ingest/")` |
+   | Characteristics | IP |
+   | Rate | for example 60 requests per 10 seconds |
+   | Action | Block, for 10 seconds |
 
-The Free plan includes one rate limiting rule with a 10-second period. Check your plan's rate limiting allowance for longer periods or more rules.
+4. Click **Deploy**.
 
-Unlike the built-in limit, a WAF rule stops requests before they reach the Worker, so blocked requests do not count against your Workers request allowance.
+The Free plan allows one rate limiting rule, counting by IP over 10 seconds, with a 10-second block. Paid plans allow longer periods and more rules.
 
 ## Other hardening
 

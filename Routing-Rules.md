@@ -6,9 +6,12 @@ An alert that matches no rule is logged as `no_route` and not delivered. To rece
 
 ## Managing rules
 
-Rules are managed on the **Routing rules** page of the dashboard. Click **Add rule** to create one, and **Edit** or **Delete** on a rule's card to change it.
+On the **Routing rules** page:
 
-The list is shown in evaluation order. Use the up and down arrows on a card (**Move up**, **Move down**) to change the order. New rules are added at the bottom. Each card summarizes the rule: source, minimum severity, required tags, cooldown, quiet hours and destinations. Rules with **Stop after this rule** set show a `stop` badge.
+- **Add rule** creates a rule at the bottom of the list.
+- **Edit** and **Delete** are on each rule's card.
+- The list is in evaluation order. **Move up** and **Move down** change it.
+- Rules with **Stop after this rule** show a `stop` badge.
 
 ## Rule fields
 
@@ -35,9 +38,9 @@ The API fields are described on the [Admin API](Admin-API#routing-rules) page.
 
 A rule matches when all of its conditions hold:
 
-- **Source**: the rule is set to **Any source**, or to the source that received the alert. Internally the rule stores the source's slug, so a rule for the source `kuma` matches that source only, not every Uptime Kuma source.
-- **Severity**: the alert's severity is at least the **Minimum severity**. The order is Info < Warning < Critical.
-- **Tags**: every required tag exists in the alert's tags with exactly the same value. The comparison is case-sensitive.
+- **Source**: **Any source**, or the source that received the alert. A rule for the source `kuma` matches that source only, not every Uptime Kuma source.
+- **Severity**: at least the **Minimum severity** (Info < Warning < Critical).
+- **Tags**: every required tag is present with exactly the same value, case-sensitive.
 
 Recoveries are matched with the severity of the incident they resolve, so a recovery reaches the same rules as the alert it clears. See [Deduplication](Deduplication#effective-severity).
 
@@ -45,15 +48,13 @@ The tags each adapter sets are listed on the adapter pages, for example the `typ
 
 ## Evaluation order
 
-Rules are evaluated from the top of the list to the bottom. **Every** matching rule applies, not only the first. The alert goes to the combined set of destinations of all matching rules, and each destination receives it once.
+Rules are evaluated top to bottom, and **every** matching rule applies, not only the first. The alert goes to the combined destinations of all matching rules, each once.
 
-When a matching rule has **Stop after this rule** set, evaluation stops after it. Rules below it are not looked at.
-
-Use **Stop after this rule** for specific rules placed above general ones, so an alert handled by the specific rule does not also hit the catch-all.
+A matching rule with **Stop after this rule** ends the evaluation. Use it on specific rules placed above general ones, so alerts they handle do not also hit the catch-all.
 
 ## Cooldown
 
-Each rule has a cooldown, but an alert has one cooldown: **the shortest among all matching rules**. If a catch-all rule with a 300 second cooldown and a specific rule with 3600 seconds both match, the cooldown is 300 seconds.
+An alert has one cooldown: **the shortest among all matching rules**. If a catch-all rule with 300 seconds and a specific rule with 3600 seconds both match, it is 300 seconds.
 
 To give some alerts a longer cooldown, keep the rule with the shorter cooldown from matching them: put the specific rule above it with **Stop after this rule**, or narrow the general rule.
 
@@ -86,7 +87,7 @@ If one rule queues a destination for the digest and another matching rule delive
 
 ### Digests
 
-A [scheduled job](Installation#scheduled-jobs) runs every five minutes. Once a rule's quiet window has ended, it sends the alerts queued by that rule as one message per destination. With quiet hours from `23:00` to `07:00`, the digest goes out in the first run after 07:00 in the configured time zone.
+Once a rule's quiet window ends, the next [scheduled run](Installation#scheduled-jobs) (every five minutes) sends the alerts it queued as one message per destination. With quiet hours `23:00` to `07:00`, the digest goes out in the first run after 07:00 local time.
 
 The digest is an info message titled `Quiet hours digest: N alerts`, with the rule name as a `rule` tag. Each line shows the status label, title, source and local time of one alert:
 
@@ -96,27 +97,25 @@ The digest is an info message titled `Quiet hours digest: N alerts`, with the ru
 • [Warning] Sonarr health: issue (media, 03:05)
 ```
 
-Up to 30 alerts are listed. Any further alerts are counted in a last line such as `…and 12 more.`
+Up to 30 alerts are listed; the rest are counted in a last line such as `…and 12 more.` In the alert log, a digest is its own entry with the source `digest`. A failed digest is [retried](Troubleshooting#retries).
 
-In the alert log, a digest appears as its own entry with the source `digest` and the result `sent` or `failed`. A failed digest is [retried](Troubleshooting#retries) like any other delivery.
+What happens to queued alerts when things change:
 
-Queued alerts are also sent with the next scheduled run, without waiting for the window to end, when the rule is disabled or deleted or its quiet hours are removed. If the destination is deleted, alerts queued for it are discarded. Alerts queued for a destination that is disabled when the digest is due are discarded as well.
-
-If the source that sent an alert is deleted, its queued alerts are discarded.
-
-Queued alerts that are still in the queue after 7 days are removed by the daily cleanup.
+| Change | Queued alerts |
+|---|---|
+| Rule disabled or deleted, or its quiet hours removed | Sent with the next scheduled run |
+| Destination deleted, or disabled when the digest is due | Discarded |
+| Source deleted | Discarded |
+| Still queued after 7 days | Removed by the daily cleanup |
 
 ### Critical alerts
 
-With **Send critical alerts anyway** turned on (the default), critical alerts ignore quiet hours and are delivered as usual. Recoveries of critical incidents count as critical, so they are let through too.
-
-Turn it off to apply quiet hours to every alert.
+With **Send critical alerts anyway** on (the default), critical alerts and recoveries of critical incidents ignore quiet hours. Turn it off to apply quiet hours to every alert.
 
 ### Quiet hours and deduplication
 
-An alert that is **dropped** (nothing delivered and nothing queued) does not count as notified for [deduplication](Deduplication). Because the firing alert was never seen, its recovery is not sent on its own later: if no earlier notification for the same alert exists, the recovery is logged as `deduplicated`.
-
-An alert that is **queued for a digest** counts as notified. Its repeats are held back during the cooldown, and its recovery is delivered as usual.
+- A **dropped** alert (nothing delivered or queued) does not count as notified for [deduplication](Deduplication). Its later recovery is logged as `deduplicated` unless an earlier notification for the same alert exists.
+- A **queued** alert counts as notified. Repeats are held back during the cooldown, and its recovery is delivered as usual.
 
 ## Results
 

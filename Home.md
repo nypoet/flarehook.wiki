@@ -9,17 +9,19 @@ service --webhook--> /ingest/<source> --> adapter --> routing --> dedup --> dest
                          (token)        (normalize)   (rules)     (D1)      (fan out)
 ```
 
-Each source gets its own URL and token. The source's adapter turns the payload into a [unified alert](Alert-Format) with a stable fingerprint. [Routing rules](Routing-Rules) decide which destinations should receive it, [deduplication](Deduplication) decides whether it should be sent now, and delivery happens after the webhook has been answered with `202 Accepted`.
+Each source gets its own URL and token. Sources, destinations and routing rules are managed in a web dashboard served by the same Worker. Sign-in goes through Cloudflare Access or any OpenID Connect provider.
 
 > Flarehook is in early development and has not had a stable release yet.
 
-Sources, destinations and routing rules are managed in a web dashboard served by the same Worker, with a live alert log. Sign-in goes through Cloudflare Access or any OpenID Connect provider.
+## Setup
 
-## Getting started
+To set up a new instance, follow **[Getting started](Getting-Started)**. It takes you from nothing to a test alert on your phone in seven steps.
 
-- [Installation](Installation)
-- [Authentication](Authentication)
-- [Sending webhooks](Sending-Webhooks)
+For details, see:
+
+- [Installation](Installation): deploy options, the database, variables, updating
+- [Authentication](Authentication): Cloudflare Access and OpenID Connect
+- [Sending webhooks](Sending-Webhooks): URLs, tokens and payload formats
 
 ## Sources
 
@@ -41,18 +43,12 @@ Sources, destinations and routing rules are managed in a web dashboard served by
 - [Slack](Slack)
 - [Email](Email) (Cloudflare Email Routing)
 
-## Concepts
+## Reference
 
 - [Routing rules](Routing-Rules)
 - [Deduplication](Deduplication)
 - [Alert format](Alert-Format)
-
-## Reference
-
 - [Admin API](Admin-API)
 - [Limits and hardening](Limits-and-Hardening)
-
-## Help
-
 - [Troubleshooting](Troubleshooting)
 - [FAQ](FAQ)

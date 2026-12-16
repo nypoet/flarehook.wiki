@@ -1,61 +1,63 @@
 # Authentication
 
-The dashboard and the [admin API](Admin-API) (`/api/admin`) require sign-in. The ingest endpoint (`/ingest/<slug>`) does not use this sign-in: each source has its own token. See [Sending webhooks](Sending-Webhooks#passing-the-token).
+The dashboard and the [admin API](Admin-API) (`/api/admin`) require sign-in. Webhooks to `/ingest/<slug>` do not; they use [source tokens](Sending-Webhooks#passing-the-token).
 
-Flarehook supports two sign-in methods, chosen with the `AUTH_MODE` variable. Set it, like the other settings on this page, as a **Text** variable in **Workers & Pages → flarehook → Settings → Variables and Secrets** in the Cloudflare dashboard:
+Choose the sign-in method with the `AUTH_MODE` [variable](Installation#variables-and-secrets):
 
 | `AUTH_MODE` | Sign-in through |
 |---|---|
-| `access` (default) | Cloudflare Access, in front of the Worker |
+| `access` (default, also used for any other value) | Cloudflare Access, in front of the Worker |
 | `oidc` | Flarehook's built-in OpenID Connect login, with any OIDC identity provider |
 
-Any other value is treated as `access`.
-
-If the settings for the chosen mode are missing, admin requests fail with `500` and `authentication is not configured correctly`. The dashboard page itself still loads, but shows that error.
+If the chosen mode's settings are missing, the dashboard loads but shows `authentication is not configured correctly`, and admin requests fail with `500`.
 
 ## Cloudflare Access
 
-Cloudflare Access checks who you are before a request reaches the Worker. Flarehook then verifies the token Access attaches to the request (the `Cf-Access-Jwt-Assertion` header or the `CF_Authorization` cookie) against your team's signing keys, issuer and application audience.
-
-Who may sign in is decided entirely by your Access policies. `ALLOWED_EMAILS` and `ALLOWED_GROUPS` do not apply in this mode.
+Access signs you in before a request reaches the Worker. Flarehook then checks the Access token (the `Cf-Access-Jwt-Assertion` header or the `CF_Authorization` cookie) against your team's signing keys, issuer and application audience. Who may sign in is decided by your Access policies only; `ALLOWED_EMAILS` and `ALLOWED_GROUPS` do not apply.
 
 ### 1. Protect the hostname
 
-In Cloudflare Zero Trust, go to **Access → Applications → Add an application → Self-hosted**. Use the hostname Flarehook is served on (for example `flarehook.<subdomain>.workers.dev`) and leave the path empty so the application covers the whole hostname. Add an **Allow** policy for the people who should manage Flarehook, for example by email address.
+1. In the Cloudflare dashboard, go to **Zero Trust** → **Access controls** → **Applications**.
+2. Click **Create new application**, choose **Self-hosted and private**, then **Add public hostname**.
+3. Enter the hostname Flarehook is served on, for example `flarehook.example.workers.dev`, and leave **Path** empty.
+4. Add a policy with the action **Allow** for the people who manage Flarehook, for example an **Emails** rule with your address.
+5. Save the application.
 
-On a `workers.dev` hostname you can also turn on **Cloudflare Access** for the `workers.dev` route under **Workers & Pages → flarehook → Settings → Domains & Routes**. This also creates an application named "flarehook - Cloudflare Workers" for preview URLs. That application is harmless, but it is not the one whose AUD tag Flarehook needs.
+On a `workers.dev` hostname, the Worker's **Settings** → **Domains & Routes** also has a Cloudflare Access switch for the `workers.dev` route. It creates a separate application for preview URLs, named like "flarehook - Cloudflare Workers". That application is harmless, but its AUD tag is not the one Flarehook needs.
 
 ### 2. Let webhooks through
 
-Webhook senders cannot sign in to Access, so the ingest path must bypass it. Add a second self-hosted application for the same hostname with the path `ingest/`, and give it a policy with the **Bypass** action that includes **Everyone**.
+Webhook senders cannot sign in, so `/ingest/` must bypass Access.
 
-The more specific path takes precedence, so `/ingest/` is open (and protected by source tokens) while the rest of the hostname requires Access. If webhooks are redirected to a Cloudflare login page, the policy on this application is Allow instead of Bypass.
+1. Create a second **Self-hosted and private** application with the same hostname and **Path** `ingest/`.
+2. Add a policy with the action **Bypass** and an **Everyone** rule.
+3. Save the application.
+
+The more specific path wins, so `/ingest/` is open (and protected by source tokens) while the rest requires Access. If webhooks get a Cloudflare login page, this policy is Allow instead of Bypass.
 
 ### 3. Set the variables
 
-Set these in **Workers & Pages → flarehook → Settings → Variables and Secrets** as **Text** variables. Flarehook does not define them in `wrangler.jsonc`, so deploys keep whatever you set in the dashboard.
+1. Copy the **Application Audience (AUD) Tag** of the application from step 1: in **Zero Trust** → **Access controls** → **Applications**, edit the application and find the tag under its additional settings. Do not use the tag of the bypass application, the preview URL application, or the one shown in the Worker's own settings.
+2. Find your team domain under **Zero Trust** → **Settings**.
+3. Set these as **Text** [variables](Installation#variables-and-secrets) on the Worker:
 
 | Variable | Value |
 |---|---|
-| `AUTH_MODE` | `access` (this is also the default) |
+| `AUTH_MODE` | `access` (the default, can be left unset) |
 | `ACCESS_TEAM_DOMAIN` | Your team domain, for example `myteam.cloudflareaccess.com`. A leading `https://` and trailing `/` are ignored. |
-| `ACCESS_AUD` | The **Application Audience (AUD) Tag** of the application from step 1 |
+| `ACCESS_AUD` | The AUD tag from step 1 |
 
-The team domain is shown under **Zero Trust → Settings**. Copy the AUD tag from the application you created in step 1, in **Zero Trust → Access → Applications**. Do not use the tag of the bypass application or of the preview URL application, and do not use the value shown in the Worker's own Access settings, which can belong to the preview URL application.
-
-If you are unsure which tag is right, open the dashboard in a private window. The Cloudflare login URL you are redirected to contains a `meta` parameter; its middle part is base64-encoded JSON whose `aud` field is the tag Access will put in the token.
+If you are unsure which tag is right, open the dashboard in a private window. The Cloudflare login URL you are sent to has a `meta` parameter; its middle part is base64-encoded JSON whose `aud` field is the tag Access will use.
 
 ### Checking the setup
 
-The dashboard shows a specific message when sign-in fails:
-
-| Message | Cause |
+| Message in the dashboard | Cause |
 |---|---|
-| No Cloudflare Access token reached Flarehook | No Access application covers the hostname, or its path is set to something other than empty. |
-| The Cloudflare Access token was rejected | `ACCESS_AUD` or `ACCESS_TEAM_DOMAIN` does not match the application that signed you in. |
-| Authentication is not configured correctly | `ACCESS_TEAM_DOMAIN` or `ACCESS_AUD` is not set. |
+| No Cloudflare Access token reached Flarehook | No Access application covers the hostname, or its **Path** is not empty |
+| The Cloudflare Access token was rejected | `ACCESS_AUD` or `ACCESS_TEAM_DOMAIN` does not match the application that signed you in |
+| Authentication is not configured correctly | `ACCESS_TEAM_DOMAIN` or `ACCESS_AUD` is not set |
 
-Flarehook takes the user's email from the token. Tokens from Access service tokens carry no email; Flarehook uses their `common_name` instead, so a service token with a matching Service Auth policy can call the [admin API](Admin-API) from scripts.
+Flarehook takes the user's email from the token. Access service tokens carry no email, so Flarehook uses their `common_name`. A service token with a matching **Service Auth** policy can call the [admin API](Admin-API) from scripts.
 
 ## OpenID Connect
 
@@ -87,7 +89,7 @@ Note the issuer URL, client ID and client secret.
 | `ALLOWED_GROUPS` | | Comma-separated groups allowed to sign in |
 | `OIDC_ALLOW_ANY_USER` | `false` | `true` lets every user the provider authenticates sign in |
 
-Set them in **Workers & Pages → flarehook → Settings → Variables and Secrets** as **Text** variables. Variables you leave out use the default. For example:
+Set them as **Text** [variables](Installation#variables-and-secrets). Unset variables use the default. For example:
 
 | Variable | Example value |
 |---|---|
@@ -97,8 +99,6 @@ Set them in **Workers & Pages → flarehook → Settings → Variables and Secre
 | `ALLOWED_EMAILS` | `admin@example.com` |
 | `ALLOWED_GROUPS` | `homelab-admins` |
 
-Changes apply without a new deploy, and later deploys keep them.
-
 ### 3. Set the secrets
 
 ```sh
@@ -106,9 +106,10 @@ pnpm exec wrangler secret put OIDC_CLIENT_SECRET
 openssl rand -base64 32 | pnpm exec wrangler secret put SESSION_SECRET
 ```
 
-`SESSION_SECRET` signs the session cookie and must be at least 32 characters. Changing it signs everyone out.
+You can also add them as **Secret** in the Worker's **Variables and Secrets**.
 
-`OIDC_ISSUER`, `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET` and a long enough `SESSION_SECRET` are all required. If one is missing, `/auth/login` shows "Single sign-on is not configured correctly." and the Worker log names the missing settings.
+- `SESSION_SECRET` signs the session cookie and must be at least 32 characters. Changing it signs everyone out.
+- `OIDC_ISSUER`, `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET` and `SESSION_SECRET` are all required. If one is missing, `/auth/login` shows "Single sign-on is not configured correctly." and the Worker log names the missing settings.
 
 ### Who may sign in
 
@@ -127,7 +128,7 @@ Flarehook also requires:
 - an `email` claim in the ID token, and
 - `email_verified` not set to `false`. A token without the `email_verified` claim is accepted.
 
-The `email_verified` check matters because the allowlist trusts the email address. With a provider that has open self-registration, someone could otherwise sign up with an address in `ALLOWED_EMAILS` that they do not own and sign in to Flarehook. If only administrators create accounts on your provider, telling it to mark addresses as verified is reasonable.
+The allowlist trusts the email address, so with open self-registration someone could otherwise sign up with an address in `ALLOWED_EMAILS` they do not own. If only administrators create accounts on your provider, it is fine to have it mark addresses as verified.
 
 Flarehook reads `email`, `name` and the groups claim from the **ID token**. It does not call the userinfo endpoint, so the provider must put these claims in the ID token.
 
@@ -158,7 +159,7 @@ Flarehook reads `email`, `name` and the groups claim from the **ID token**. It d
 
 For other providers, use the values from step 1. Any provider that publishes an OpenID Connect discovery document should work.
 
-Whatever provider you use, it must be reachable from the internet. The browser only visits the sign-in page, but the Worker calls the provider's discovery, token and signing key (JWKS) endpoints from Cloudflare. A provider that is only reachable inside your network, over a VPN, or behind a login wall will not work.
+The provider must be reachable from the internet. The Worker calls its discovery, token and signing key (JWKS) endpoints from Cloudflare, so a provider that is only reachable inside your network, over a VPN, or behind a login wall does not work.
 
 ### Sign-in errors
 
@@ -190,15 +191,14 @@ The provider's own error, if it returns one to the callback, is shown as the mes
 | the nonce does not match | The callback did not belong to this sign-in attempt. Start again from `/auth/login`. |
 | the identity provider reports the email address as not verified | The ID token has `email_verified: false`. Verify the address at the provider, or, if only administrators create accounts, configure the provider to mark addresses as verified (see the Authentik note above). |
 
-The Worker log (`pnpm exec wrangler tail`) has the full error for each failure.
+The Worker log has the full error for each failure: run `pnpm exec wrangler tail`, or open **Workers & Pages** → your Worker → **Observability**.
 
 ## Local development
 
-`DEV_BYPASS_AUTH=true` in `.dev.vars` skips sign-in. It is commented out in `.dev.vars.example`; uncomment it in your `.dev.vars` to use it. You are then signed in as `dev@localhost`.
+Uncomment `DEV_BYPASS_AUTH=true` in `.dev.vars` to skip sign-in. You are signed in as `dev@localhost`.
 
-It only works for requests whose hostname is `localhost`, `127.0.0.1` or `[::1]`. On any other hostname, including a deployed Worker, it is ignored, so a variable set by mistake does not open the admin API. Still, do not set it on a deployed Worker.
-
-To test OIDC locally, comment out `DEV_BYPASS_AUTH` in `.dev.vars` and add `AUTH_MODE=oidc`, the OIDC variables, `OIDC_CLIENT_SECRET` and `SESSION_SECRET` there. Local development reads its variables from `.dev.vars`, not from the Cloudflare dashboard. The redirect URI is then `http://localhost:<port>/auth/callback`.
+- It only works for requests to `localhost`, `127.0.0.1` or `[::1]`, and is ignored on any other hostname. Still, do not set it on a deployed Worker.
+- To test OIDC locally, comment it out and add `AUTH_MODE=oidc`, the OIDC variables, `OIDC_CLIENT_SECRET` and `SESSION_SECRET` to `.dev.vars`. The redirect URI is then `http://localhost:<port>/auth/callback`.
 
 ## Cross-origin requests
 

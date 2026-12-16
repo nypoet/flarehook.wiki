@@ -1,10 +1,10 @@
 # Troubleshooting
 
-Start with the response the service got from Flarehook, then check the alert log.
+Start with the response the service got from Flarehook, then check the **Alert log**.
 
 ## Reading the alert log
 
-Every alert that gets past authentication and parsing is written to the alert log. Open the **Alert log** page of the dashboard: new entries appear every few seconds while the tab is open.
+Every alert that passes authentication and parsing is logged. On the **Alert log** page, new entries appear every few seconds.
 
 - Filter by source, severity and result with the selectors at the top.
 - Click an entry to see its message, fingerprint and the result for each destination: **delivered** (with "after N attempts" when it took retries), **retrying**, **failed** with the error, or **queued**.
@@ -21,11 +21,7 @@ pnpm exec wrangler d1 execute DB --remote --command \
    FROM alert_logs ORDER BY id DESC LIMIT 20"
 ```
 
-To follow the Worker's own logs while you send a test webhook:
-
-```sh
-pnpm exec wrangler tail
-```
+To follow the Worker's own logs while you send a test webhook, run `pnpm exec wrangler tail`, or open **Workers & Pages** → your Worker → **Observability** in the Cloudflare dashboard.
 
 ## 401 unauthorized
 
@@ -57,9 +53,9 @@ The body is over 256 KiB. Reduce what the service sends, for example with a smal
 
 ## 429 too many requests
 
-The [built-in rate limit](Limits-and-Hardening#built-in-rate-limit) allows 120 requests per minute per source and client IP address. A sender that goes over it gets `429` with `Retry-After: 60`. A service that legitimately sends more than that needs a higher limit in `wrangler.jsonc`; a service that suddenly sends far more is usually stuck in a loop.
+The [built-in rate limit](Limits-and-Hardening#built-in-rate-limit) allows 120 requests per minute per source and client IP address. A sender that goes over it gets `429` with `Retry-After: 60`. A service that legitimately sends more needs a [higher limit](Limits-and-Hardening#changing-or-turning-it-off). One that suddenly sends far more is usually stuck in a loop.
 
-If you added a [WAF rate limiting rule](Limits-and-Hardening#waf-rate-limiting-rule), requests it blocks get a Cloudflare error page instead and never show up in Flarehook's logs.
+Requests blocked by a [WAF rate limiting rule](Limits-and-Hardening#waf-rate-limiting-rule) get a Cloudflare error page and never reach Flarehook's logs.
 
 ## Accepted but nothing arrived
 
@@ -80,7 +76,7 @@ If there are no rules at all, every alert is logged but none is sent.
 
 [Deduplication](Deduplication) held the alert back. Common reasons:
 
-- **A repeat within the cooldown.** Wait for the cooldown to pass, or lower **Cooldown (seconds)** on the matching rules. Remember that the shortest cooldown among all matching rules applies.
+- **A repeat within the cooldown.** Wait, or lower **Cooldown (seconds)** on the matching rules. The shortest cooldown among matching rules applies.
 - **Test notifications.** The test buttons in Uptime Kuma and the arr apps send alerts with a fixed fingerprint. The second test within the cooldown is deduplicated.
 - **A recovery with no known incident.** Recoveries are only delivered when the matching firing alert was. Successful Proxmox backups after successful backups are always deduplicated, and so are recoveries of alerts that quiet hours dropped.
 - **Flap damping.** A firing alert shortly after a recovery is held. See [Flap damping](Deduplication#flap-damping).
@@ -100,13 +96,13 @@ Either quiet hours with **Drop the notification** applied, or the matching rules
 
 ### queued digest
 
-The alert was queued for a digest during quiet hours. The digest is sent within five minutes after the rule's quiet window ends, as a separate log entry with the source `digest`. See [Digests](Routing-Rules#digests).
+The alert waits for the quiet hours digest, sent within five minutes after the window ends as a log entry with the source `digest`. See [Digests](Routing-Rules#digests).
 
 If no digest arrives after the window ends, check that the destination is still enabled (alerts queued for a disabled destination are discarded) and look for a `digest` entry with the result `failed`.
 
 ## Deliveries fail
 
-When the response says `sent`, delivery happens after the response. The final result appears in the alert log a moment later:
+Delivery happens after the `202` response, so the final result appears in the alert log a moment later:
 
 | Result | Meaning |
 |---|---|
@@ -122,7 +118,7 @@ failed  Discord  Discord returned 404: {"message": "Unknown Webhook", "code": 10
 
 To check a destination without waiting for a real alert, use **Send test alert** on the **Destinations** page.
 
-The alert still counts as notified for deduplication whether or not delivery worked, so its repeats are held back for the cooldown.
+The alert counts as notified for deduplication even if delivery failed, so repeats are held back for the cooldown.
 
 ### Retries
 
@@ -134,7 +130,7 @@ Deliveries that may work later are retried by the [scheduled job](Installation#s
 | `429 Too Many Requests` | Invalid destination settings or a decryption error |
 | `5xx` server errors | Email errors |
 
-A delivery is tried at most 5 times in total. After the first failure, the next attempts follow about 5, 10, 20 and 40 minutes apart. Because the job runs every five minutes, each attempt can come up to five minutes later than that.
+A delivery is tried at most 5 times. After the first failure, attempts follow about 5, 10, 20 and 40 minutes apart, each up to five minutes later because the job runs every five minutes.
 
 While retries are pending, the alert log shows the destination as **retrying** with the last error. When a retry succeeds, the entry changes to **delivered** "after N attempts", and the result of the entry is recalculated (for example from `failed` to `sent`). When the last attempt fails, the destination is shown as **failed** with the final error.
 
@@ -165,9 +161,9 @@ Common errors:
 
 | Error | Fix |
 |---|---|
-| `No sender address: set EMAIL_FROM or the destination's from` | Set the `EMAIL_FROM` variable in the Worker's **Variables and Secrets** settings, or set **Sender** on the destination |
+| `No sender address: set EMAIL_FROM or the destination's from` | Set the `EMAIL_FROM` [variable](Installation#variables-and-secrets), or **Sender** on the destination |
 | `Email binding is not configured` | Restore the `send_email` entry named `EMAIL` in `wrangler.jsonc` |
-| `Email: ...` | Cloudflare refused the message. Check that the **Recipient** is a verified destination address in Email Routing, and that the sender address is on the domain where Email Routing is enabled. |
+| `Email: ...` | Cloudflare refused the message. Check that the **Recipient** is a verified destination address and the sender is on the Email Routing domain. See [Email requirements](Email#requirements). |
 
 If the log says `sent` but nothing arrives, check the recipient's spam folder.
 
@@ -181,14 +177,14 @@ If the log says `sent` but nothing arrives, check the recipient's spam folder.
 | "Could not complete sign-in with the identity provider: `<reason>`." | The code exchange with the provider or the ID token check failed. The reason names the problem; fixes are listed under [Reasons for "Could not complete sign-in"](Authentication#reasons-for-could-not-complete-sign-in). |
 | `<email> is not allowed to use this Flarehook instance.` | Add the address to `ALLOWED_EMAILS` or one of the user's groups to `ALLOWED_GROUPS` |
 | `cross-origin request rejected` | A write request came from another site. Use the dashboard on the Worker's own hostname. |
-| Saving a destination fails with `CHANNEL_SECRET_KEY must be a random value of at least 32 characters. Generate one with: openssl rand -base64 32` | The key is shorter than 32 characters or is the old example value `replace-me`. Set a new key with `openssl rand -base64 32` under the Worker's **Variables and Secrets**, then save again. Destinations saved earlier keep working until you change the key; see [CHANNEL_SECRET_KEY](Installation#channel_secret_key) before changing it. |
+| Saving a destination fails with `CHANNEL_SECRET_KEY must be a random value of at least 32 characters. Generate one with: openssl rand -base64 32` | The key is shorter than 32 characters or is `replace-me`. Set a new one from `openssl rand -base64 32` (see [Variables and secrets](Installation#variables-and-secrets)) and save again. Read [CHANNEL_SECRET_KEY](Installation#channel_secret_key) first: changing the key means re-entering existing destinations. |
 | Saving a destination fails with `CHANNEL_SECRET_KEY is not set.` | The secret is missing. Set it as described in [CHANNEL_SECRET_KEY](Installation#channel_secret_key). |
 
 More sign-in errors are listed under [Sign-in errors](Authentication#sign-in-errors).
 
 ## Deploy to Cloudflare button
 
-If the button or its setup page hangs on "Loading dashboard..." behind the "Select an account to continue" list, which has been seen with several accounts while already signed in, open this address instead, with your account ID from the dashboard's address bar:
+If the setup page hangs on "Loading dashboard..." behind the "Select an account to continue" list (seen with several accounts while already signed in), open this address with your account ID instead. The ID is in the dashboard's address bar, or search the dashboard for **Copy account ID**.
 
 ```
 https://dash.cloudflare.com/<ACCOUNT_ID>/workers-and-pages/create/deploy-to-workers?repository=https://github.com/nypoet/flarehook
@@ -196,4 +192,6 @@ https://dash.cloudflare.com/<ACCOUNT_ID>/workers-and-pages/create/deploy-to-work
 
 ## Changes do not apply
 
-Changes made in the dashboard apply at once on the Worker instance that saved them. Other instances cache sources, rules and settings for up to 10 seconds. Wait a few seconds and send the webhook again.
+Other Worker instances cache sources, rules and settings for up to 10 seconds. Wait a few seconds and send the webhook again.
+
+Worker variables and secrets changed in the Cloudflare dashboard apply after you click **Deploy** on the **Variables and Secrets** page.

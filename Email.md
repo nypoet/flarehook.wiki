@@ -4,11 +4,17 @@ The `email` destination sends email through Cloudflare Email Routing, using the 
 
 ## Requirements
 
-- A domain on Cloudflare with Email Routing enabled.
-- The recipient address added and verified as a destination address in that domain's Email Routing settings. Cloudflare only lets Workers send to verified destination addresses.
-- A sender address on the Email Routing domain, set as `EMAIL_FROM` or in the destination's `from` field.
+1. Enable Email Routing on a domain in your Cloudflare account.
+2. Add and verify each recipient: go to **Compute** → **Email Service** → **Email Routing** → **Destination Addresses**, add the address, and click the link in the verification email.
+3. Choose a sender address on that domain, for example `alerts@example.com`, and set it as the `EMAIL_FROM` [variable](Installation#variables-and-secrets), or as **Sender** on each destination.
 
-See [Installation](Installation#email-settings) for setting `EMAIL_FROM`.
+Workers can only send to verified destination addresses unless the account and sender domain are set up for Cloudflare Email Sending, which can lift that restriction.
+
+The Worker sends through the `send_email` binding named `EMAIL` in `wrangler.jsonc`:
+
+```jsonc
+"send_email": [{ "name": "EMAIL" }],
+```
 
 ## Configuration
 

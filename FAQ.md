@@ -2,15 +2,11 @@
 
 ## Does Flarehook need a paid Cloudflare plan?
 
-No. It uses Workers and D1 only, and is designed to stay within the free plan's limits.
-
-## What are the free plan limits, and will I hit them?
-
-The ones that matter are 100,000 Worker requests per day, 10 ms of CPU time per request, 50 outbound requests per invocation, 100,000 D1 rows written per day and 5 GB of D1 storage. A homelab sending a few hundred or a few thousand alerts a day stays far below them. Each accepted alert writes a few rows, and the daily cleanup keeps the database small. [Limits and hardening](Limits-and-Hardening#cloudflare-workers-free-plan) shows how each limit relates to Flarehook.
+No. It uses Workers and D1 and stays well within the free plan. The limits that matter are 100,000 Worker requests per day, 10 ms of CPU time per request, 50 outbound requests per invocation, 100,000 D1 rows written and 5 million read per day, and 500 MB per D1 database. A homelab sending a few thousand alerts a day stays far below them. See [Limits and hardening](Limits-and-Hardening#cloudflare-workers-free-plan).
 
 ## Why D1 and not Workers KV?
 
-Deduplication reads an alert's previous state and writes the new one on every webhook, and a recovery that arrives seconds after an alert has to see that alert. KV is eventually consistent, so a read right after a write in another location can return the old value, and the KV free plan allows far fewer writes per day than D1. D1 is a SQL database, which also covers the alert log, its filters and the routing configuration in one place.
+Deduplication reads an alert's previous state and writes the new one on every webhook, and a recovery that arrives seconds after an alert has to see that alert. KV is eventually consistent, so a read right after a write in another location can return the old value. The KV free plan also allows only 1,000 writes per day, against D1's 100,000. And D1 is SQL, which suits the alert log and its filters.
 
 ## Can I run it without Cloudflare?
 
@@ -18,7 +14,7 @@ No. Flarehook is built for the Workers runtime, D1 and Email Routing.
 
 ## Is there a dashboard?
 
-Yes. Open the Worker's URL in a browser. You manage sources, destinations, routing rules and settings there, and watch incoming alerts on the **Alert log** page. Sign-in goes through Cloudflare Access or your own OpenID Connect provider; see [Authentication](Authentication). Everything the dashboard does is also available through the [admin API](Admin-API).
+Yes, at the Worker's URL. See [Using the dashboard](Installation#using-the-dashboard). Everything it does is also available through the [admin API](Admin-API).
 
 ## Are digests sent?
 
@@ -34,29 +30,30 @@ Yes. Your services make outgoing HTTPS requests to the Worker. Nothing in your n
 
 ## How do I back up the database?
 
-Export it with Wrangler:
-
 ```sh
 pnpm exec wrangler d1 export flarehook --remote --output flarehook-backup.sql
 ```
 
-Replace `flarehook` with your database name if you changed it. The file is plain SQL. D1 also keeps a point-in-time history (Time Travel) that you can restore from within its retention period.
-
-Destination settings in the export are encrypted, so keep a copy of `CHANNEL_SECRET_KEY` with your backups. Without the same key, a restored database has sources, rules and history, but every destination has to be set up again.
+Use your database name if it is not `flarehook`. Keep a copy of `CHANNEL_SECRET_KEY` with the backup: without it, every destination in a restored database has to be set up again. D1 Time Travel also keeps a point-in-time history. See [Backups](Installation#backups).
 
 ## What happens if I change CHANNEL_SECRET_KEY?
 
-There is no re-encryption step. After the key changes, Flarehook cannot decrypt any stored destination:
+There is no re-encryption step, so Flarehook can no longer decrypt any stored destination:
 
 - The **Destinations** page shows `Stored config cannot be decrypted. Check CHANNEL_SECRET_KEY.` for each one.
 - Deliveries to those destinations fail.
 - Sources, routing rules, settings and the alert log are not affected.
 
-To finish the change, edit each destination and enter its settings again; they are then saved with the new key. If you changed the key by mistake, setting the old value back makes the destinations you have not re-entered work again. See [CHANNEL_SECRET_KEY](Installation#channel_secret_key).
+Edit each destination and enter its settings again to save them with the new key. If you changed the key by mistake, setting the old value back restores the destinations you have not re-entered.
 
 ## Can I use my own domain?
 
-Yes. Add a custom domain to the Worker in the Cloudflare dashboard. The domain has to be a zone in the same Cloudflare account. Then:
+Yes, if the domain is a zone in the same Cloudflare account.
+
+1. Go to **Workers & Pages** → your Worker → **Settings** → **Domains & Routes**.
+2. Click **Add** → **Custom Domain**, enter the hostname and click **Add Custom Domain**.
+
+Then:
 
 - With Cloudflare Access, add the new hostname to the Access application.
 - With OIDC, register `https://<your domain>/auth/callback` as a redirect URI at your identity provider. Flarehook builds the redirect URI from the hostname you sign in on.
@@ -85,19 +82,11 @@ Everything is in your D1 database, in your Cloudflare account:
 | `digest_queue` | Alerts queued during quiet hours until the digest is sent |
 | `delivery_retries` | Failed deliveries waiting for a retry |
 
-Flarehook does not store the IP addresses of webhook senders or dashboard users. The [daily cleanup](Installation#scheduled-jobs) removes old log entries, state, digest rows and retries.
+Source tokens cannot be read back. Destination secrets are encrypted and never shown again in the dashboard. Raw webhook bodies are only kept when **Store raw payloads** is on for the source. IP addresses of webhook senders and dashboard users are not stored. The [daily cleanup](Installation#scheduled-jobs) removes old log entries, state, digest rows and retries.
 
 ## Can I add two instances of the same service?
 
 Yes. Create one source per instance, each with its own slug and token. Use the **Source** field in [routing rules](Routing-Rules) to treat them differently.
-
-## How are tokens and credentials stored?
-
-Source tokens are stored only as SHA-256 hashes, so they cannot be read back. Destination secrets such as webhook URLs and bot tokens are never shown again in the dashboard after saving. Destination settings are encrypted with AES-GCM using a key derived from `CHANNEL_SECRET_KEY`. See [Installation](Installation#channel_secret_key).
-
-## Are webhook payloads stored?
-
-Only when **Store raw payloads** is turned on for the source. Otherwise only the parsed alert (title, message, status, severity, fingerprint) is logged.
 
 ## My service is not supported. What now?
 
