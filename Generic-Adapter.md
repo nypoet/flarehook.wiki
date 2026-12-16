@@ -1,14 +1,17 @@
 # Generic adapter
 
-The `generic` adapter maps any JSON payload to an alert using a field mapping you define on the source. Use it for services that have no built-in adapter, such as Gatus, Healthchecks.io, Grafana or your own scripts.
+Maps any JSON payload to an alert with a field mapping you write. Use it for services without a built-in adapter, such as Gatus, Healthchecks.io, Grafana or your own scripts.
 
-## Flarehook side
+## Setup
 
-On the **Sources** page of the dashboard, click **Add source**, choose the type **Generic JSON**, and paste the mapping described below into **Field mapping (JSON)**. Click **Create** and copy the token: it is shown only once. The token can be passed in any of the ways described in [Sending webhooks](Sending-Webhooks#passing-the-token).
+1. In Flarehook, open **Sources** and click **Add source**. Set **Name**, **Slug** and **Type** **Generic JSON**. Leave **Field mapping (JSON)** empty for now and turn on **Store raw payloads**.
+2. Click **Create**. Copy the **Token**; it is shown only once.
+3. Point the service at the **Webhook URL** and pass the token in any of the ways in [Sending webhooks](Sending-Webhooks#passing-the-token).
+4. Send a test from the service. Open the entry on the **Alert log** and click **Show raw payload**.
+5. Write a [field mapping](#field-mapping) for that payload. Click **Edit** on the source, paste it into **Field mapping (JSON)** and click **Save**.
+6. Send another test and check the title, status and fingerprint in the **Alert log**. Then turn **Store raw payloads** off again if you like.
 
-The mapping is checked when you save it, and again for each alert. To change it later, use **Edit** on the source. Through the [admin API](Admin-API#sources), the mapping is the source's `config` field.
-
-The payload must be a JSON object or array.
+The payload must be a JSON object or array. The mapping is checked when saved and again for each alert. In the [admin API](Admin-API#sources), it is the source's `config` field.
 
 ## Field mapping
 
@@ -69,7 +72,7 @@ Tag values are converted to text: numbers and booleans as written, objects and a
 
 The final fingerprint is `generic:<source slug>:<rendered template>`. Without a `fingerprint`, the title is used as the key.
 
-Pick a fingerprint that is the same for an alert and its recovery and different for unrelated problems. If the title changes between "down" and "up" (for example `Web is down` and `Web is up`), do not rely on the default: set a fingerprint based on a stable ID.
+The fingerprint must be the same for an alert and its recovery and different for unrelated problems. If the title changes between down and up (`Web is down`, `Web is up`), set a fingerprint from a stable ID.
 
 ### Status and severity
 
@@ -82,7 +85,7 @@ The status is resolved in this order:
 
 Severity works the same way with `severity`, `severityMap` and `defaults.severity`.
 
-Because of the lowercase lookup, write `statusMap` and `severityMap` keys in lowercase to match any capitalization: `{"down": "firing"}` matches `down`, `DOWN` and `Down`. A key written as `DOWN` only matches `DOWN`.
+Write map keys in lowercase to match any capitalization: `{"down": "firing"}` matches `down`, `DOWN` and `Down`, while a key `DOWN` only matches `DOWN`.
 
 ### Title
 
@@ -90,9 +93,7 @@ The title comes from the `title` path, then `defaults.title`, then `<source name
 
 ### Validation
 
-The mapping is checked when you save the source. The dashboard shows `Mapping config is not valid JSON` if the text does not parse, and the messages below for other problems. The admin API returns them as `400`.
-
-The mapping is checked again when an alert arrives, and problems are then returned to the sender as `400`.
+When you save, the dashboard shows `Mapping config is not valid JSON` if the text does not parse, and the messages below for other problems (the admin API returns them as `400`). The same check runs for each alert, and problems are returned to the sender as `400`.
 
 | Message | Cause |
 |---|---|

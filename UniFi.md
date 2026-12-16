@@ -1,23 +1,16 @@
 # UniFi
 
-The `unifi` adapter reads webhooks from UniFi Alarm Manager, used by UniFi Protect and UniFi Network 9 and newer.
+Reads webhooks from UniFi Alarm Manager, used by UniFi Protect and UniFi Network 9 and newer. Device offline and online triggers become a firing alert and its recovery. Detection events (person, vehicle, motion and similar) become separate one-off `info` alerts.
 
-Device state triggers (offline and online) become a firing alert and its recovery. Detection events (person, vehicle, motion and similar) become one-off `info` alerts that are never collapsed into each other.
+## Setup
 
-## Flarehook side
+1. In Flarehook, open **Sources** and click **Add source**. Set **Name**, **Slug** (for example `unifi`) and **Type** **UniFi**, then click **Create**.
+2. Copy the **URL with token**. UniFi webhooks cannot set headers, so the token goes in the URL. It is shown only once.
+3. In UniFi Alarm Manager, create an alarm with the triggers you want.
+4. Add a **Webhook** action with method `POST` and the URL from step 2, for example `https://flarehook.example.workers.dev/ingest/unifi?token=<source token>`.
+5. Save the alarm.
 
-On the **Sources** page of the dashboard, click **Add source**, choose the type **UniFi**, and give it a name and slug such as `unifi`. Click **Create**. Copy the **URL with token**: the token is shown only once.
-
-## UniFi side
-
-In Alarm Manager, create an alarm with the triggers you want and add a **Webhook** action with:
-
-- Method: `POST`
-- URL: `https://flarehook.example.workers.dev/ingest/unifi?token=<source token>`
-
-UniFi alarm webhooks cannot set custom headers, so the token goes in the URL as a query parameter. This is the **URL with token** the dashboard shows when you create the source. See [Sending webhooks](Sending-Webhooks#passing-the-token).
-
-Offline and online events for the same device are paired even when they come from different alarms, so you can use one alarm for "device offline" and another for "device online".
+Offline and online events for the same device are paired even when they come from different alarms, so one alarm can report "device offline" and another "device online".
 
 ## How fields map
 
@@ -51,8 +44,6 @@ unifi:<source slug>:<alarm name>:<device>:<trigger key>:<event>
 | `alarm name` | `alarm.name`, lowercased with spaces and punctuation replaced by `-` |
 | `trigger key` | The trigger key, lowercased |
 | `event` | The event ID, or the trigger timestamp when there is no event ID |
-
-The alarm name is not part of the offline/online fingerprint, so the alarm that reports a device offline and the alarm that reports it online do not need to match.
 
 ### Other fields
 

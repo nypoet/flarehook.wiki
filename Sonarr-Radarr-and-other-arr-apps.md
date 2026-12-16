@@ -1,37 +1,30 @@
 # Sonarr, Radarr and other arr apps
 
-The `arr` adapter reads the Webhook connection of Sonarr, Radarr, Lidarr, Readarr and Prowlarr. They share the same envelope, so one adapter covers all of them.
+Reads the Webhook connection of Sonarr, Radarr, Lidarr, Readarr and Prowlarr, which share one payload envelope. Health issues become firing alerts that resolve when the app reports the check as restored. Grabs, imports and updates become `info` alerts.
 
-Health issues become firing alerts that resolve when the app reports the check as restored. Grabs, imports and updates become `info` alerts.
+## Setup
 
-## Flarehook side
-
-On the **Sources** page of the dashboard, click **Add source** and choose the type **Sonarr / Radarr / \*arr**. Click **Create** and copy the token: it is shown only once.
-
-You can use one source per app (`sonarr`, `radarr`) or one source for all of them (`media`). The adapter tells the apps apart by the payload and by the instance name, and puts the result in the `app` tag.
-
-No adapter options are needed.
-
-## App side
-
-1. Go to **Settings > Connect** (in Prowlarr, **Settings > Notifications**).
-2. Click **+** and choose **Webhook**.
-3. Fill in the fields:
+1. In Flarehook, open **Sources** and click **Add source**. Set **Name**, **Slug** (for example `media`) and **Type** **Sonarr / Radarr / \*arr**, then click **Create**. Copy the **Token**; it is shown only once.
+2. In the app, go to **Settings** → **Connect** (in Prowlarr, **Settings** → **Notifications**).
+3. Click **+** and choose **Webhook**.
+4. Fill in:
 
    | Field | Value |
    |---|---|
-   | Name | `Flarehook` |
-   | Notification Triggers | The events you want, see below |
-   | URL | `https://flarehook.example.workers.dev/ingest/media` |
-   | Method | `POST` |
-   | Username | leave empty |
-   | Password | `<source token>` |
+   | **Name** | `Flarehook` |
+   | **Notification Triggers** | The events you want, see below |
+   | **URL** | `https://flarehook.example.workers.dev/ingest/media` |
+   | **Method** | `POST` (Flarehook does not accept `PUT`) |
+   | **Username** | leave empty |
+   | **Password** | `<source token>` |
 
-4. Click **Test**, then **Save**.
+5. Click **Test**, then **Save**.
 
-The arr apps send the username and password as HTTP Basic auth. Flarehook ignores the username and uses the password as the token. The method must be `POST`; Flarehook does not accept `PUT`.
+The apps send the password as HTTP Basic auth, which Flarehook reads as the token.
 
-Useful triggers: **On Health Issue**, **On Health Restored**, **On Application Update** and **On Manual Interaction Required**. Grab and import triggers send a message for every release, which is a lot of traffic for a large library. Enable them if you want them, and use [routing rules](Routing-Rules) to send them to a quieter destination.
+One source can serve all apps, or you can make one per app. The adapter tells the apps apart by payload and instance name, and puts the result in the `app` tag.
+
+Useful triggers: **On Health Issue**, **On Health Restored**, **On Application Update** and **On Manual Interaction Required**. Grab and import triggers send a message per release, which is a lot for a large library; if you enable them, [route](Routing-Rules) them to a quieter destination.
 
 ## How fields map
 

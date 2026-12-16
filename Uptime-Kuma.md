@@ -1,18 +1,15 @@
 # Uptime Kuma
 
-The `uptime-kuma` adapter reads Uptime Kuma's Webhook notification with its default JSON body. A monitor going down and coming back up become a firing alert and its recovery, sharing one fingerprint.
+Reads Uptime Kuma's Webhook notification with its default JSON body. A monitor going down and coming back up become a firing alert and its recovery, sharing one fingerprint.
 
-## Flarehook side
+## Setup
 
-On the **Sources** page of the dashboard, click **Add source**, choose the type **Uptime Kuma**, and give it a name and slug such as `kuma`. Click **Create** and copy the token: it is shown only once.
-
-## Uptime Kuma side
-
-1. Open **Settings > Notifications** and click **Setup Notification**.
-2. Set **Notification Type** to **Webhook**.
-3. Set **Post URL** to `https://flarehook.example.workers.dev/ingest/kuma`.
-4. Set **Request Body** to **Preset - application/json**.
-5. In **Additional Headers**, add the token:
+1. In Flarehook, open **Sources** and click **Add source**. Set **Name**, **Slug** (for example `kuma`) and **Type** **Uptime Kuma**, then click **Create**. Copy the **Token**; it is shown only once.
+2. In Uptime Kuma, open **Settings** → **Notifications** and click **Setup Notification**.
+3. Set **Notification Type** to **Webhook**.
+4. Set **Post URL** to `https://flarehook.example.workers.dev/ingest/kuma`.
+5. Set **Request Body** to **Preset - application/json**.
+6. In **Additional Headers**, enter:
 
    ```json
    {
@@ -20,10 +17,10 @@ On the **Sources** page of the dashboard, click **Add source**, choose the type 
    }
    ```
 
-6. Click **Test**, then **Save**.
-7. Enable the notification on the monitors that should use it. You can also tick **Apply on all existing monitors** when saving.
+7. Click **Test**, then **Save**.
+8. Turn the notification on for your monitors, or tick **Apply on all existing monitors** when saving.
 
-The **Preset - multipart/form-data** body also works: Uptime Kuma then sends the same JSON in a `data` field, which Flarehook reads. Do not use a custom body. The adapter expects the default fields.
+**Preset - multipart/form-data** also works; Uptime Kuma then sends the same JSON in a `data` field. Do not use a custom body: the adapter expects the default fields.
 
 ## How fields map
 
@@ -63,7 +60,7 @@ The `target` tag and the link depend on the monitor type:
 | `docker` | `monitor.docker_container` |
 | `group`, `push` and all other types | none |
 
-Uptime Kuma keeps a monitor's `url` when you change the monitor's type or clone it, so a DNS monitor can still carry the URL of an unrelated web service. Reading only the field that belongs to the type keeps the link and the `target` tag pointing at what the monitor actually checks. Only HTTP-style targets become a link; host names, ports and container names appear as the `target` tag only.
+Uptime Kuma keeps a monitor's `url` when you change its type or clone it, so reading only the field for the type keeps the target accurate. Only HTTP-style targets become a link.
 
 Because pending and down share a fingerprint, a monitor that goes from pending to down is an escalation from `warning` to `critical` and is always delivered. See [Deduplication](Deduplication).
 

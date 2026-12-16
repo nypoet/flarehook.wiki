@@ -1,17 +1,28 @@
 # Discord
 
-The `discord` destination posts to a channel through a Discord webhook. Each alert becomes one embed with a colored side bar.
+Posts each alert to a Discord channel as one embed with a colored side bar, through a channel webhook.
 
-## Configuration
+## Setup
 
-On the **Destinations** page of the dashboard, click **Add destination**, enter a **Name**, choose the type **Discord**, fill in the fields below and click **Create**.
+1. In Discord, open the channel's settings (the gear icon next to the channel name).
+2. Go to **Integrations** → **Webhooks** and create a new webhook. Rename it or set an avatar if you like.
+3. Click **Copy Webhook URL**.
+4. In Flarehook, open **Destinations** and click **Add destination**.
+5. Enter a **Name**, set **Type** to **Discord** and paste the **Webhook URL**.
+6. Click **Create**, then **Send test alert** on the destination.
 
-| Dashboard field | API field | Required | Meaning |
+You need the **Manage Webhooks** permission on the channel. Anyone with the URL can post to the channel, so treat it as a secret.
+
+## Settings
+
+| Field | API field | Required | Meaning |
 |---|---|---|---|
-| **Webhook URL** | `webhookUrl` | yes | The channel webhook URL. Must be `http` or `https`. |
-| **Display name** | `username` | no | Name shown as the message author. Defaults to `Flarehook`. |
+| **Webhook URL** | `webhookUrl` | yes | Channel webhook URL, `http` or `https`. Secret. |
+| **Display name** | `username` | no | Message author name. Default `Flarehook`. |
 
-The JSON below is the `config` object used by the [admin API](Admin-API#destinations).
+Secret fields are not shown again after saving. Leave them unchanged when editing to keep the stored value.
+
+Admin API `config` ([Destinations](Admin-API#destinations)):
 
 ```json
 {
@@ -20,50 +31,17 @@ The JSON below is the `config` object used by the [admin API](Admin-API#destinat
 }
 ```
 
-After saving, **Webhook URL** is never shown again. When you edit the destination, leave the field as it is to keep the stored value, or type a new one.
-
-Use **Send test alert** on the destination's card to check the settings. It sends an info alert titled `Test alert from Flarehook` and shows the error if delivery fails.
-
-## Getting the webhook URL
-
-1. Open the channel's settings (the gear icon next to the channel name).
-2. Go to **Integrations > Webhooks** and create a new webhook.
-3. Optionally rename it and set an avatar.
-4. Click **Copy Webhook URL**.
-
-You need the **Manage Webhooks** permission on the channel. Anyone with the URL can post to the channel, so treat it as a secret.
-
 ## Message format
 
 | Embed part | Content |
 |---|---|
-| Title | Alert title, linked to the alert URL when there is one |
-| Description | Alert message, followed by the suppressed repeat count when there is one |
-| Color | See below |
-| Fields | `Status`, `Source` (`<source slug> (<adapter>)`), then one field per tag |
+| Title | Alert title, linked to the alert URL if there is one |
+| Description | Alert message, then the suppressed repeat count if any |
+| Color | By status and severity, see [Colors](Alert-Format#colors) |
+| Fields | `Status` ([status label](Alert-Format#status-labels)), `Source` (`<source slug> (<adapter>)`), then one field per tag |
 | Timestamp | Alert timestamp |
 
-Mentions are disabled (`allowed_mentions` is empty), so text such as `@everyone` in an alert does not ping anyone.
-
-### Colors
-
-| Alert | Color |
-|---|---|
-| Resolved | `#30a46c` (green) |
-| Critical | `#e5484d` (red) |
-| Warning | `#f5a524` (orange) |
-| Info | `#3b82f6` (blue) |
-
-Resolved alerts are always green. Other alerts use the color of their severity.
-
-### Status field
-
-| Alert | Status field |
-|---|---|
-| `resolved` | `Resolved` |
-| `firing`, severity `critical` | `Critical` |
-| `firing`, other severity | `Warning` |
-| `info` | `Info` |
+Mentions are turned off (`allowed_mentions` is empty), so `@everyone` in an alert pings nobody.
 
 ## Limits
 
@@ -71,9 +49,9 @@ Resolved alerts are always green. Other alerts use the color of their severity.
 |---|---|
 | Title | 256 characters |
 | Description | 4096 characters |
-| Tag fields | first 20 tags |
+| Tag fields | First 20 tags |
 | Tag name / value | 256 / 1024 characters |
 
 Longer text is cut and ends with `…`.
 
-Discord rate limits webhooks. A rate-limited request (`Discord returned 429`) or a Discord server error is [retried](Troubleshooting#retries) up to four more times over about 75 minutes. Other errors, such as `404` for a deleted webhook, are not retried.
+A `429` from Discord's webhook rate limit or a Discord server error is [retried](Troubleshooting#retries). Other errors, such as `404` for a deleted webhook, are not.

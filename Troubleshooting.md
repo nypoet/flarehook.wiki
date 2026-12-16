@@ -163,7 +163,7 @@ Common errors:
 |---|---|
 | `No sender address: set EMAIL_FROM or the destination's from` | Set the `EMAIL_FROM` [variable](Installation#variables-and-secrets), or **Sender** on the destination |
 | `Email binding is not configured` | Restore the `send_email` entry named `EMAIL` in `wrangler.jsonc` |
-| `Email: ...` | Cloudflare refused the message. Check that the **Recipient** is a verified destination address and the sender is on the Email Routing domain. See [Email requirements](Email#requirements). |
+| `Email: ...` | Cloudflare refused the message. Check that the **Recipient** is a verified destination address and the sender is on the Email Routing domain. See [Email setup](Email#setup). |
 
 If the log says `sent` but nothing arrives, check the recipient's spam folder.
 

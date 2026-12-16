@@ -1,16 +1,28 @@
 # Slack
 
-The `slack` destination posts to a Slack channel through an incoming webhook.
+Posts each alert to a Slack channel through an incoming webhook, as an attachment with a colored bar and Block Kit blocks.
 
-## Configuration
+## Setup
 
-On the **Destinations** page of the dashboard, click **Add destination**, enter a **Name**, choose the type **Slack**, fill in the fields below and click **Create**.
+1. Go to [api.slack.com/apps](https://api.slack.com/apps) and click **Create New App**. Create it in your workspace.
+2. In the app's settings, open **Incoming Webhooks** and turn on **Activate Incoming Webhooks**.
+3. Click **Add New Webhook to Workspace**, pick the channel, and click **Authorize**.
+4. Copy the new URL from **Webhook URLs for Your Workspace**.
+5. In Flarehook, open **Destinations** and click **Add destination**.
+6. Enter a **Name**, set **Type** to **Slack** and paste the **Incoming webhook URL**.
+7. Click **Create**, then **Send test alert** on the destination.
 
-| Dashboard field | API field | Required | Meaning |
+Each webhook posts to one channel. For another channel, create another webhook and destination.
+
+## Settings
+
+| Field | API field | Required | Meaning |
 |---|---|---|---|
-| **Incoming webhook URL** | `webhookUrl` | yes | Incoming webhook URL. Must be `http` or `https`. |
+| **Incoming webhook URL** | `webhookUrl` | yes | Incoming webhook URL, `http` or `https`. Secret. |
 
-The JSON below is the `config` object used by the [admin API](Admin-API#destinations).
+Secret fields are not shown again after saving. Leave them unchanged when editing to keep the stored value.
+
+Admin API `config` ([Destinations](Admin-API#destinations)):
 
 ```json
 {
@@ -18,48 +30,13 @@ The JSON below is the `config` object used by the [admin API](Admin-API#destinat
 }
 ```
 
-After saving, **Incoming webhook URL** is never shown again. When you edit the destination, leave the field as it is to keep the stored value, or type a new one.
-
-Use **Send test alert** on the destination's card to check the settings. It sends an info alert titled `Test alert from Flarehook` and shows the error if delivery fails.
-
-## Getting the webhook URL
-
-1. Go to api.slack.com/apps and create a new app **From scratch** in your workspace.
-2. Under **Features**, open **Incoming Webhooks** and turn them on.
-3. Add a new webhook, pick the channel, and allow access.
-4. Copy the webhook URL.
-
-Each webhook posts to the channel chosen when it was created. To post to another channel, create another webhook and another destination.
-
 ## Message format
 
-Each alert is sent as an attachment with a colored bar and Block Kit blocks:
-
-- A section with the status label in bold and the title, linked to the alert URL when there is one, followed by the message.
+- A section with the [status label](Alert-Format#status-labels) in bold and the title, linked to the alert URL if there is one, followed by the message.
 - A section with up to 10 tags as fields.
-- A context line with the source (`<source slug> (<adapter>)`) and the suppressed repeat count, when there is one.
-
-The plain `text` of the message, used for notifications and previews, is `[<status label>] <title>`.
-
-### Colors
-
-| Alert | Color |
-|---|---|
-| Resolved | `#30a46c` (green) |
-| Critical | `#e5484d` (red) |
-| Warning | `#f5a524` (orange) |
-| Info | `#3b82f6` (blue) |
-
-### Status label
-
-| Alert | Label |
-|---|---|
-| `resolved` | `Resolved` |
-| `firing`, severity `critical` | `Critical` |
-| `firing`, other severity | `Warning` |
-| `info` | `Info` |
-
-### Escaping
+- A context line with the source (`<source slug> (<adapter>)`) and the suppressed repeat count, if any.
+- The bar uses the [alert colors](Alert-Format#colors).
+- The plain `text`, used for notifications and previews, is `[<status label>] <title>`.
 
 `&`, `<` and `>` in alert text are escaped, so alert text cannot create links or mentions such as `<!channel>`.
 

@@ -1,55 +1,37 @@
 # Proxmox VE
 
-The `proxmox` adapter reads notifications from a Proxmox VE webhook notification target. Webhook targets are available in Proxmox VE 8.3 and newer.
+Reads notifications from a Proxmox VE webhook notification target (Proxmox VE 8.3 and newer). A failed backup or replication job becomes a firing alert, and the next successful run of the same job resolves it.
 
-A failed backup or replication job becomes a firing alert. The next successful run of the same job resolves it.
+## Setup
 
-## Flarehook side
-
-On the **Sources** page of the dashboard, click **Add source**, choose the type **Proxmox VE**, and give it a name and slug such as `pve`. Click **Create** and copy the token: it is shown only once.
-
-## Proxmox VE side
-
-### Add the webhook target
-
-1. In the web UI, go to **Datacenter > Notifications**.
-2. Under **Notification Targets**, click **Add > Webhook**.
-3. Fill in the fields:
+1. In Flarehook, open **Sources** and click **Add source**. Set **Name**, **Slug** (for example `pve`) and **Type** **Proxmox VE**, then click **Create**. Copy the **Token**; it is shown only once.
+2. In the Proxmox VE web UI, go to **Datacenter** → **Notifications**.
+3. Under **Notification Targets**, click **Add** → **Webhook** and fill in:
 
    | Field | Value |
    |---|---|
-   | Endpoint Name | `flarehook` |
-   | Method | `POST` |
-   | URL | `https://flarehook.example.workers.dev/ingest/pve` |
-   | Headers | `Content-Type`: `application/json` and `Authorization`: `Bearer {{ secrets.token }}` |
-   | Secrets | `token`: `<source token>` |
-   | Body | the template below |
+   | **Endpoint Name** | `flarehook` |
+   | **Method** | `POST` |
+   | **URL** | `https://flarehook.example.workers.dev/ingest/pve` |
+   | **Headers** | `Content-Type`: `application/json` and `Authorization`: `Bearer {{ secrets.token }}` |
+   | **Secrets** | `token`: `<source token>` (keeps the token out of the visible configuration) |
+   | **Body** | the template below, exactly |
+
+   ```
+   {
+     "title": "{{ escape title }}",
+     "message": "{{ escape message }}",
+     "severity": "{{ severity }}",
+     "timestamp": {{ timestamp }},
+     "fields": {{ json fields }}
+   }
+   ```
 
 4. Click **Add**.
+5. Under **Notification Matchers**, add `flarehook` to the targets of an existing matcher, or add a matcher that targets it. A target only receives what a matcher sends it.
+6. Check that your backup jobs use the notification system. Jobs still set to the legacy sendmail mode never reach Flarehook.
 
-Body template:
-
-```
-{
-  "title": "{{ escape title }}",
-  "message": "{{ escape message }}",
-  "severity": "{{ severity }}",
-  "timestamp": {{ timestamp }},
-  "fields": {{ json fields }}
-}
-```
-
-Use this template exactly. The adapter reads `title`, `message`, `severity`, `timestamp` and `fields`, and `fields.type`, `fields.hostname` and `fields.job-id` drive the fingerprint.
-
-Storing the token as a secret keeps it out of the target's visible configuration.
-
-### Add a matcher
-
-A target only receives notifications that a notification matcher sends to it. Under **Notification Matchers**, edit an existing matcher and add `flarehook` to its targets, or add a new matcher that targets `flarehook`.
-
-### Backup jobs
-
-Backup jobs have a notification mode. If a job still sends mail through the legacy sendmail mode, its results do not reach the notification system and Flarehook never sees them. Set the job's notification mode to use the notification system.
+The adapter reads `title`, `message`, `severity`, `timestamp` and `fields`. `fields.type`, `fields.hostname` and `fields.job-id` make up the fingerprint.
 
 ## How fields map
 
@@ -67,9 +49,7 @@ Backup jobs have a notification mode. If a job still sends mail through the lega
 | `info` for a backup (`vzdump`) or replication job | `resolved` (severity set to `critical`) |
 | `info` for anything else | `info` |
 
-A successful backup or replication run is a recovery. It keeps the `critical` severity so it follows the same [routing rules](Routing-Rules) as the failure.
-
-Because it is a recovery, a successful run is only delivered when it follows a delivered failure of the same job. Routine successful backups are logged as `deduplicated` and do not send a notification. See [Deduplication](Deduplication).
+A successful backup or replication run is a recovery. It keeps the `critical` severity so it follows the same [routing rules](Routing-Rules) as the failure, and it is only delivered after a delivered failure of the same job. Routine successful backups are logged as `deduplicated`. See [Deduplication](Deduplication).
 
 ### Fingerprint
 
@@ -103,7 +83,7 @@ Tags:
 | `pve_severity` | The original Proxmox severity, lowercased |
 | any other field | Every other entry in `fields`, with `-` replaced by `_` in the name |
 
-Tags are useful in [routing rules](Routing-Rules), for example `{"type": "vzdump"}` to route only backup results.
+In [routing rules](Routing-Rules), the required tag `type=vzdump` matches only backup results.
 
 ## Example payload
 

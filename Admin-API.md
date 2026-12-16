@@ -139,7 +139,7 @@ Returns `{"items": [<destination>, ...], "types": [...]}`, sorted by name.
 |---|---|---|
 | `name` | yes | Up to 100 characters |
 | `type` | yes | Destination type |
-| `config` | yes | Settings for the type, as listed on each destination page (for example [Discord](Discord#configuration)) |
+| `config` | yes | Settings for the type, as listed on each destination page (for example [Discord](Discord#settings)) |
 | `enabled` | no | Default `true` |
 
 The config is validated by the destination type, and validation errors are returned as `400` with the message, for example `topic may only contain letters, digits, _ and -`. The config is then encrypted with `CHANNEL_SECRET_KEY`. Returns `201` with `{"destination": <destination>}`.

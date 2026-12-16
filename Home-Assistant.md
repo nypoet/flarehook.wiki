@@ -1,24 +1,21 @@
 # Home Assistant
 
-The `home-assistant` adapter accepts alerts that your Home Assistant automations send with a `rest_command`. You decide the title, status and severity in the automation, so you can send anything from "garage door open" to "freezer temperature too high".
+Accepts alerts that your Home Assistant automations send with a `rest_command`. The automation sets the title, status and severity, so you can send anything from "garage door open" to "freezer temperature too high".
 
-## Flarehook side
+## Setup
 
-On the **Sources** page of the dashboard, click **Add source**, choose the type **Home Assistant**, and give it a name and slug such as `home-assistant`. Click **Create** and copy the token: it is shown only once.
+1. In Flarehook, open **Sources** and click **Add source**. Set **Name**, **Slug** (for example `home-assistant`) and **Type** **Home Assistant**, then click **Create**. Copy the **Token**; it is shown only once.
+2. Add the token to `secrets.yaml`, including the `Bearer ` prefix (below).
+3. Add the `rest_command` to `configuration.yaml` (below) and restart Home Assistant.
+4. Call `rest_command.flarehook` from your automations (example below).
 
-## Home Assistant side
-
-### Store the token
-
-Add the token to `secrets.yaml`, including the `Bearer ` prefix:
+### secrets.yaml
 
 ```yaml
 flarehook_auth: "Bearer <source token>"
 ```
 
-### Add the rest_command
-
-Add this to `configuration.yaml`, then restart Home Assistant:
+### configuration.yaml
 
 ```yaml
 rest_command:
@@ -40,9 +37,9 @@ rest_command:
       } | to_json }}
 ```
 
-Building the payload with `to_json` takes care of quotes and line breaks in your text.
+`to_json` takes care of quotes and line breaks in your text.
 
-### Call it from an automation
+### Automations
 
 ```yaml
 automation:
@@ -77,7 +74,7 @@ automation:
           entity_id: cover.garage_door
 ```
 
-Both automations use the same `entity_id` and no `fingerprint`, so they share a fingerprint and the second one resolves the first.
+Both use the same `entity_id` and no `fingerprint`, so they share a fingerprint and the second resolves the first.
 
 ## Payload fields
 

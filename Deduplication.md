@@ -1,10 +1,10 @@
 # Deduplication
 
-Deduplication decides whether an alert that matched a [routing rule](Routing-Rules) should be sent now. It holds back repeats, always lets recoveries through, and damps services that flap between up and down.
+Deduplication decides whether an alert that matched a [routing rule](Routing-Rules) is sent now. It holds back repeats, lets recoveries through, and damps services that flap between up and down.
 
 ## Fingerprints
 
-Every alert has a fingerprint: a readable key that identifies "the same problem". Each adapter builds it from stable parts of the payload, for example:
+Every alert has a fingerprint, a readable key for "the same problem", built by the adapter from stable parts of the payload:
 
 ```
 uptime-kuma:kuma:monitor:7
@@ -12,9 +12,9 @@ proxmox:pve:vzdump:pve1:backup-7f3a9c21-4e1b
 arr:media:sonarr:health:indexerlongtermstatuscheck
 ```
 
-A firing alert and its recovery share a fingerprint. Unrelated events do not. The adapter pages describe each format, and the [generic adapter](Generic-Adapter#fingerprint-template) lets you define your own.
+A firing alert and its recovery share a fingerprint; unrelated events do not. The adapter pages describe each format, and the [generic adapter](Generic-Adapter#fingerprint-template) lets you write your own.
 
-Flarehook stores one state row per fingerprint in the `alert_state` table, keyed by the SHA-256 hash of the fingerprint. The readable fingerprint is stored next to it. The state records:
+The `alert_state` table has one row per fingerprint (keyed by its SHA-256 hash, with the readable fingerprint next to it), per fingerprint and not per rule or destination:
 
 | Column | Meaning |
 |---|---|
@@ -24,9 +24,7 @@ Flarehook stores one state row per fingerprint in the `alert_state` table, keyed
 | `suppressed_count` | Alerts held back since then |
 | `pending_json`, `pending_due_at` | An alert held by flap damping, see below |
 
-"Notified" here means delivered, or queued for a digest. An alert that is dropped by quiet hours, or that matches only rules without destinations, does not update the state. See [Quiet hours and deduplication](Routing-Rules#quiet-hours-and-deduplication).
-
-State is per fingerprint, not per destination or rule.
+"Notified" means delivered or queued for a digest. An alert dropped by quiet hours, or matching only rules without destinations, does not update the state. See [Quiet hours and deduplication](Routing-Rules#quiet-hours-and-deduplication).
 
 ## Cooldown
 
@@ -64,18 +62,16 @@ The count then resets to zero.
 
 ### Recoveries
 
-A recovery (`resolved`) is always delivered when the last notified alert for its fingerprint was firing, even inside the cooldown. It carries the suppressed count, so you can see how many repeats were held back during the incident.
+A recovery is always delivered when the last notified alert for its fingerprint was firing, even inside the cooldown. It carries the suppressed count for the incident.
 
-A recovery with no known incident is not delivered. This happens when:
+A recovery with no known incident is logged as `deduplicated`, without creating state. This happens when:
 
 - the firing alert was never received, for example because Flarehook was set up during the outage,
 - the firing alert matched no rule (`no_route`), so no state was recorded,
 - the firing alert was dropped by quiet hours, or
 - the service reports success routinely, such as every successful [Proxmox backup](Proxmox-VE#severity-and-status).
 
-These recoveries are logged as `deduplicated` and do not create state.
-
-A second recovery after one was already notified is also not delivered.
+A second recovery after one was already notified is not delivered either.
 
 ### Escalation
 
@@ -83,36 +79,31 @@ A firing alert with a higher severity than the last notified one is always deliv
 
 ### Info alerts
 
-Alerts with the `info` status (grabs, imports, detections) are not part of an incident. An info alert with the same fingerprint as one notified within the cooldown is held back. Most adapters give one-off events unique fingerprints, so this rarely applies to them.
+Info alerts (grabs, imports, detections) are not part of an incident. One with the same fingerprint as an alert notified within the cooldown is held back, but most adapters give one-off events unique fingerprints.
 
 ## Flap damping
 
-A service that goes down, up, down, up in quick succession would otherwise send a notification for every change. Flarehook damps this:
+A service that goes down and up repeatedly would send a notification for every change. Flarehook damps this:
 
 1. The service goes down. The firing alert is delivered.
 2. It comes back. The recovery is delivered (recoveries always are).
 3. It goes down again within the cooldown, counted from the recovery. This firing alert is **held**: it is stored in `pending_json` with a due time at the end of the cooldown, and logged as `deduplicated`.
 4. If the service recovers before the held alert is delivered, the recovery cancels the held alert. Nothing more is sent.
-5. If no recovery arrives, the held alert is delivered once the cooldown has passed. A [scheduled job](Installation#scheduled-jobs) checks for due held alerts every five minutes, so delivery can come up to five minutes after the cooldown ends.
+5. If no recovery arrives, the held alert is delivered by the next [scheduled run](Installation#scheduled-jobs) after the cooldown ends (within five minutes).
 
-A released held alert goes through the routing rules as they are at that moment, and appears in the alert log as a normal entry. Its suppressed count covers the repeats held back before it, not the held alert itself.
+Details:
 
-Only the latest held alert per fingerprint is kept: another firing alert within the same cooldown replaces it.
-
-Deleting a source discards its held alerts and removes its deduplication state. If a source with the same slug is created later, it starts with no known incidents, so a recovery for an alert sent before the deletion is not delivered.
-
-Flap damping only applies after a recovery. A firing alert that follows an `info` notification for the same fingerprint is delivered, even within the cooldown. For example, an Uptime Kuma monitor that leaves maintenance and goes down at once is reported right away.
+- A released alert goes through the routing rules as they are then, and appears in the alert log as a normal entry. Its suppressed count covers the repeats before it.
+- Only the latest held alert per fingerprint is kept.
+- Flap damping only applies after a recovery. A firing alert after an `info` notification is delivered at once, for example an Uptime Kuma monitor that leaves maintenance and goes down.
+- Deleting a source discards its held alerts and state. A new source with the same slug starts with no known incidents, so recoveries for older alerts are not delivered.
 
 ## Effective severity
 
-Before routing, a recovery takes the higher of its own severity and the severity of the last notified alert for its fingerprint. A `resolved` alert that arrives with `info` severity after a `critical` incident is routed and logged as `critical`.
-
-This keeps recoveries on the same routes as their incidents: a rule with **Minimum severity** set to Critical delivers both the outage and the recovery, and the [critical quiet hours bypass](Routing-Rules#critical-alerts) lets both through.
+Before routing, a recovery takes the higher of its own severity and that of the last notified alert for its fingerprint. A `resolved` alert with `info` severity after a `critical` incident is routed and logged as `critical`. This keeps recoveries on the same routes as their incidents, including **Minimum severity** Critical rules and the [critical quiet hours bypass](Routing-Rules#critical-alerts).
 
 Firing and info alerts keep their own severity.
 
 ## Concurrent requests
 
-The state is written before the notification is sent. If a service sends the same alert twice at nearly the same time, the second request sees the first one's state and is held back.
-
-A delivery that fails still counts as notified. Its repeats are held back for the cooldown like any other.
+State is written before the notification is sent, so the second of two identical alerts arriving together is held back. A failed delivery still counts as notified.

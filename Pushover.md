@@ -1,23 +1,34 @@
 # Pushover
 
-The `pushover` destination sends push notifications through the Pushover API, with priorities and sounds per severity.
+Sends push notifications through the Pushover API, with a priority and sound per severity.
 
-## Configuration
+## Setup
 
-On the **Destinations** page of the dashboard, click **Add destination**, enter a **Name**, choose the type **Pushover**, fill in the fields below and click **Create**.
+1. Log in at [pushover.net](https://pushover.net). Copy **Your User Key** from the dashboard, or use a group key.
+2. Create an application at [pushover.net/apps/build](https://pushover.net/apps/build), for example named "Flarehook", and copy its API token.
+3. In Flarehook, open **Destinations** and click **Add destination**.
+4. Enter a **Name**, set **Type** to **Pushover**, and fill in **Application token** and **User or group key**.
+5. Optionally fill in the other [settings](#settings).
+6. Click **Create**, then **Send test alert** on the destination.
 
-| Dashboard field | API field | Required | Meaning |
+## Settings
+
+| Field | API field | Required | Meaning |
 |---|---|---|---|
-| **Application token** | `appToken` | yes | API token of your Pushover application |
-| **User or group key** | `userKey` | yes | Your user key, or a group key |
-| **Device** | `device` | no | Send to one device only, by device name |
-| **Use emergency priority for critical alerts** | `emergencyForCritical` | no | `true` to send critical alerts with emergency priority. Default `false`. |
-| **Sound for critical alerts** | `sounds.critical` | no | Sound for critical alerts. Empty uses the default sound. |
-| **Sound for warnings** | `sounds.warning` | no | Sound for warnings |
-| **Sound for info alerts** | `sounds.info` | no | Sound for info alerts |
-| **Sound for recoveries** | `sounds.resolved` | no | Sound for resolved alerts |
+| **Application token** | `appToken` | yes | API token of your Pushover application. Secret. |
+| **User or group key** | `userKey` | yes | Your user key, or a group key. Secret. |
+| **Device** | `device` | no | Device name from your device list. Empty sends to all devices. |
+| **Use emergency priority for critical alerts** | `emergencyForCritical` | no | Critical alerts use emergency priority. Default off. In the API, only the JSON value `true` turns it on. |
+| **Sound for critical alerts** | `sounds.critical` | no | Empty uses your default sound |
+| **Sound for warnings** | `sounds.warning` | no | |
+| **Sound for info alerts** | `sounds.info` | no | |
+| **Sound for recoveries** | `sounds.resolved` | no | |
 
-The JSON below is the `config` object used by the [admin API](Admin-API#destinations).
+Secret fields are not shown again after saving. Leave them unchanged when editing to keep the stored value.
+
+The sound fields suggest Pushover's built-in sounds as you type: `pushover`, `bike`, `bugle`, `cashregister`, `classical`, `cosmic`, `falling`, `gamelan`, `incoming`, `intermission`, `magic`, `mechanical`, `pianobar`, `siren`, `spacealarm`, `tugboat`, `alien`, `climb`, `persistent`, `echo`, `updown`, `vibrate` and `none`. A custom sound uploaded to your Pushover account also works.
+
+Admin API `config` ([Destinations](Admin-API#destinations)):
 
 ```json
 {
@@ -30,21 +41,6 @@ The JSON below is the `config` object used by the [admin API](Admin-API#destinat
   }
 }
 ```
-
-In the API, `emergencyForCritical` must be the JSON value `true`. Any other value, including the string `"true"`, is treated as `false`.
-
-The sound fields suggest Pushover's built-in sound names as you type (`pushover`, `bike`, `bugle`, `cashregister`, `classical`, `cosmic`, `falling`, `gamelan`, `incoming`, `intermission`, `magic`, `mechanical`, `pianobar`, `siren`, `spacealarm`, `tugboat`, `alien`, `climb`, `persistent`, `echo`, `updown`, `vibrate` and `none`). You can also type the name of a custom sound uploaded to your Pushover account. Leave a field empty to use the default sound.
-
-After saving, **Application token** and **User or group key** are never shown again. When you edit the destination, leave the field as it is to keep the stored value, or type a new one.
-
-Use **Send test alert** on the destination's card to check the settings. It sends an info alert titled `Test alert from Flarehook` and shows the error if delivery fails.
-
-## Getting the values
-
-1. Log in at pushover.net. Your **user key** is shown on the main page.
-2. Under **Your Applications**, create an application (for example "Flarehook") and copy its **API token**.
-3. For `device`, use a device name from your device list.
-4. For the sound fields, pick a suggested name or see Pushover's API documentation for the full list. Sounds you leave empty use your default sound.
 
 ## Message format
 
@@ -65,13 +61,11 @@ Use **Send test alert** on the destination's card to check the settings. It send
 | Warning | `0` (normal) |
 | Info | `-1` (low, no sound or vibration) |
 
-Emergency notifications repeat every 60 seconds until you acknowledge them, for up to one hour (`retry` 60, `expire` 3600).
+Emergency notifications repeat every 60 seconds until acknowledged, for up to one hour (`retry` 60, `expire` 3600).
 
-### Sounds
-
-The sound is picked by alert type: `resolved` for recoveries, otherwise the alert's severity (`critical`, `warning` or `info`).
+The sound is picked the same way: `resolved` for recoveries, otherwise the alert's severity.
 
 ## Limits
 
-- Title: 250 characters. Message: 1024 characters. Longer text is cut and ends with `…`.
-- Pushover has a monthly message limit per application. Rejected requests are logged as failed deliveries with Pushover's response.
+- Title 250 characters, message 1024. Longer text is cut and ends with `…`.
+- Pushover limits messages per application per month. Rejected requests are logged as failed with Pushover's response.

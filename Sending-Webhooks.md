@@ -1,6 +1,6 @@
 # Sending webhooks
 
-Every service sends its webhooks to a source. A source has its own URL, token and adapter.
+Every service sends its webhooks to a source, which has its own URL, token and adapter. Each [source page](Home#sources) has setup steps for its service.
 
 ## Sources
 
@@ -18,17 +18,17 @@ Add sources on the **Sources** page of the dashboard:
    | **Store raw payloads** | Keeps the original webhook body with each alert log entry. Useful while setting up a source. |
 
 3. Click **Create**.
-
-The dashboard then shows the **Webhook URL**, the **Token**, and a **URL with token** for services that cannot set headers, with a hint for the selected service. **Copy the token now: it is shown only once.** Flarehook stores only a SHA-256 hash of it.
+4. Copy the **Webhook URL** and **Token**, or the **URL with token** for services that cannot set headers. **The token is shown only once**; Flarehook stores only its SHA-256 hash.
+5. Click **Done**.
 
 On the source's card:
 
 - **Edit** changes the name, the field mapping and **Store raw payloads**. The slug and type cannot be changed; create a new source instead.
 - **Disable** makes the source reject all requests with `401` until you enable it again.
 - **New token** replaces the token. The old token stops working immediately. Use it if you lose the token.
-- **Delete** removes the source. Webhooks sent to it are then rejected with `401`. Deleting a source also discards the alerts it had queued for a quiet hours digest or held back by flap damping, and removes its deduplication state. Past alert log entries stay until log retention removes them.
+- **Delete** removes the source; its webhooks then get `401`. Its queued digest alerts, held flap alerts and deduplication state are discarded. Past alert log entries stay until log retention removes them.
 
-Create one source per service instance. Two Proxmox clusters, for example, should be two sources with different slugs and tokens.
+Create one source per service instance, for example two sources for two Proxmox clusters.
 
 ## Ingest URL
 
@@ -49,20 +49,20 @@ The token can be sent in four ways. Flarehook checks them in this order:
 | HTTP Basic auth | Username: anything or empty, password: `<source token>` |
 | Query parameter | `https://flarehook.example.workers.dev/ingest/kuma?token=<source token>` |
 
-Use the bearer token or the `X-Webhook-Token` header when the service lets you set request headers. Use Basic auth for services that only offer a username and password, such as the arr apps. Use the query parameter only when nothing else is possible: URLs end up in logs, browser history and screenshots more often than headers do.
+- Use a header when the service allows it.
+- Use Basic auth for services that only offer a username and password, such as the arr apps. Only the password is used.
+- Use the query parameter only when nothing else works: URLs end up in logs and screenshots more often than headers.
 
-If an `Authorization: Bearer` header is present, its value is used and the other methods are not checked. A request that carries a wrong bearer token and a correct `?token=` is rejected.
-
-With Basic auth only the password is used. The username is ignored.
+If an `Authorization: Bearer` header is present, only it is checked. A wrong bearer token with a correct `?token=` is rejected.
 
 ## Request body
 
 Flarehook accepts:
 
-- A JSON body. The `Content-Type` header is not checked, so `application/json`, `text/plain` or no content type all work as long as the body is valid JSON.
-- A form body, either `application/x-www-form-urlencoded` or `multipart/form-data`, with the JSON in a text field named `payload` or `data`. If both are present, `payload` is used. File uploads are not read.
+- A JSON body, whatever the `Content-Type`.
+- A form body (`application/x-www-form-urlencoded` or `multipart/form-data`) with the JSON in a text field named `payload` or `data`. `payload` wins if both are present. File uploads are not read.
 
-The body can be at most 256 KiB. Larger requests are rejected with `413`, based on the `Content-Length` header or the actual body size. Other limits are listed on [Limits and hardening](Limits-and-Hardening).
+The body can be at most 256 KiB, checked against `Content-Length` and the actual size (`413` otherwise). Other limits are on [Limits and hardening](Limits-and-Hardening).
 
 ## Responses
 
@@ -77,11 +77,11 @@ The body can be at most 256 KiB. Larger requests are rejected with `413`, based 
 | `429` | `{"error":"rate limit exceeded"}` | More than 120 requests per minute for this source from one IP address. Sent with `Retry-After: 60`. See [Limits and hardening](Limits-and-Hardening#built-in-rate-limit). |
 | `500` | `{"error":"source has an unknown adapter type"}` | The source's `adapter_type` is not one of the supported values |
 
-Unknown slugs and wrong tokens get the same `401` response, so the response does not reveal which slugs exist. The rate limit is checked first, then the token, and only then is the body read.
+Unknown slugs and wrong tokens get the same `401`, so slugs are not revealed. The rate limit is checked first, then the token, then the body is read.
 
 ### The `action` field
 
-The `action` in a `202` response tells you what happened to the alert:
+The `action` in a `202` response says what happened to the alert:
 
 | Action | Meaning |
 |---|---|
