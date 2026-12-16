@@ -153,6 +153,7 @@ If the log says `sent` but nothing arrives, check the recipient's spam folder.
 | `authentication is not configured correctly` | The settings for the chosen `AUTH_MODE` are missing: `ACCESS_TEAM_DOMAIN` and `ACCESS_AUD` for Access, or the OIDC variables and secrets. See [Authentication](Authentication). |
 | `unauthorized` in Access mode | The request did not come through Access, or `ACCESS_AUD` does not match the application. Check that the Access application covers the hostname you opened. |
 | "Single sign-on is not configured correctly." | OIDC settings are missing, `SESSION_SECRET` is shorter than 32 characters, or the issuer's discovery document cannot be loaded |
+| "Could not complete sign-in with the identity provider: `<reason>`." | The code exchange with the provider or the ID token check failed. The reason names the problem; fixes are listed under [Reasons for "Could not complete sign-in"](Authentication#reasons-for-could-not-complete-sign-in). |
 | `<email> is not allowed to use this Flarehook instance.` | Add the address to `ALLOWED_EMAILS` or one of the user's groups to `ALLOWED_GROUPS` |
 | `cross-origin request rejected` | A write request came from another site. Use the dashboard on the Worker's own hostname. |
 
