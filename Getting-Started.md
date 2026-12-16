@@ -34,42 +34,117 @@ Your Flarehook address is listed in the Cloudflare dashboard under **Workers & P
 
 ## 3. Secure the dashboard with Cloudflare Access
 
-To use your own identity provider instead, follow [Authentication: OpenID Connect](Authentication#openid-connect) and skip to step 4.
+Until this section is done, the dashboard only shows an error about Cloudflare Access. Do the three parts below in order, and do not skip any step. They take about ten minutes.
 
-Protect the dashboard:
+To use your own identity provider instead of Access, follow [Authentication: OpenID Connect](Authentication#openid-connect) and skip to step 4.
 
-1. In the Cloudflare dashboard, go to **Zero Trust** → **Access controls** → **Applications**.
-2. Click **Create new application**, choose **Self-hosted and private**, then **Add public hostname**. Enter your Flarehook hostname and leave **Path** empty.
-3. Add a policy with the action **Allow** and an **Include** rule **Emails** set to your email address.
-4. Save the application.
+### Your address
 
-Let webhooks through:
+You need your Flarehook address from step 2, for example `https://flarehook.example.workers.dev`. Cloudflare asks for it in three parts. Write yours down before you start:
 
-1. Create a second **Self-hosted and private** application with the same hostname and **Path** `ingest/`.
-2. Add a policy with the action **Bypass** and an **Include** rule **Everyone**.
-3. Save the application.
+| Part | What it is | Example |
+|---|---|---|
+| **Subdomain** | Everything before the first dot, without `https://` | `flarehook` |
+| **Domain** | Everything after the first dot | `example.workers.dev` |
+| **Path** | Depends on the application, given below | |
 
-Connect Flarehook to Access:
+### Part A: protect the dashboard
 
-1. Open the first application again and navigate to **Additional settings** → **AUD tag**. Copy the **Application Audience (AUD) Tag**. Do not copy the tag shown in the Worker's own settings; it can belong to a different application.
-2. Find your team domain under **Zero Trust** → **Settings**, for example `myteam.cloudflareaccess.com`.
-3. Go to **Workers & Pages** → your Worker → **Settings** → **Variables and Secrets**.
-4. Add two variables of type **Text**:
+This application makes everyone sign in before they can open Flarehook, and lets only your email address in.
 
-   | Name | Value |
+1. Open the Cloudflare dashboard and click **Zero Trust** in the left sidebar.
+2. In the Zero Trust sidebar, click **Access controls** → **Applications**.
+3. Click **Create new application**.
+4. Choose **Self-hosted and private**.
+5. Fill in the application:
+
+   | Field | Enter |
    |---|---|
-   | `ACCESS_TEAM_DOMAIN` | your team domain |
-   | `ACCESS_AUD` | the AUD tag |
+   | **Application name** | `Flarehook` |
+   | **Subdomain** | your subdomain, for example `flarehook` |
+   | **Domain** | your domain, for example `example.workers.dev` |
+   | **Path** | leave empty |
 
-5. Click **Deploy** to apply them.
+   A public hostname box is usually already shown. If it is not, click **Add public hostname** first.
+6. In the policies section, click **Create new policy**. A **Create new policy** window opens.
+7. Fill in the policy:
 
-**Check:** opening `https://flarehook.example.workers.dev` asks you to sign in, then shows the **Alert log**. And this command returns `{"error":"unauthorized"}`, not a Cloudflare login page:
+   | Field | Enter |
+   |---|---|
+   | **Policy Name** | `Flarehook owner` |
+   | **Action** | **Allow** |
+   | **Include** → **Selector is...** | **Emails** |
+   | Value (the box next to **Emails**) | the email address you use with Cloudflare |
 
-```sh
-curl -X POST https://flarehook.example.workers.dev/ingest/test
-```
+   Leave everything under **Additional settings** as it is.
+8. Click **Save policy**. The window closes and **Flarehook owner** is listed on the application.
+9. Leave the other settings (login methods, session duration) as they are, and save the application.
 
-If sign-in fails, see [Authentication: Checking the setup](Authentication#checking-the-setup).
+**Check:** **Flarehook** is listed under **Access controls** → **Applications**.
+
+### Part B: let webhooks through
+
+Without this application, Access also blocks your services, and no alert ever reaches Flarehook.
+
+1. Go back to **Access controls** → **Applications** and click **Create new application** again.
+2. Choose **Self-hosted and private**.
+3. Fill in the application:
+
+   | Field | Enter |
+   |---|---|
+   | **Application name** | `Flarehook webhooks` |
+   | **Subdomain** | the same subdomain as in Part A |
+   | **Domain** | the same domain as in Part A |
+   | **Path** | `ingest/` |
+
+4. Click **Create new policy** and fill in:
+
+   | Field | Enter |
+   |---|---|
+   | **Policy Name** | `Flarehook webhooks` |
+   | **Action** | **Bypass** |
+   | **Include** → **Selector is...** | **Everyone** |
+
+5. Click **Save policy**, then save the application.
+
+This is safe: every webhook still needs its source's token, which Flarehook checks itself.
+
+**Check:** **Access controls** → **Applications** lists both **Flarehook** and **Flarehook webhooks**.
+
+### Part C: connect Flarehook to Access
+
+Flarehook needs two values to check that a sign-in really came from your Access application.
+
+1. In **Access controls** → **Applications**, open **Flarehook** (the application from Part A, not **Flarehook webhooks**) to edit it.
+2. Open **Additional settings**, find **AUD tag**, and copy the **Application Audience (AUD) Tag**. It is a long string of letters and numbers.
+
+   Copy it from here only. The Worker's own settings page can show an AUD tag too, but it belongs to a different application and sign-in fails with it.
+3. In the Zero Trust sidebar, click **Settings**. Your team domain is shown there, for example `myteam.cloudflareaccess.com`. Copy it.
+4. Leave Zero Trust. In the main Cloudflare dashboard, go to **Workers & Pages** → your Flarehook Worker → **Settings** → **Variables and Secrets**.
+5. Click **Add**, set the type to **Text**, and add:
+
+   | Variable name | Value |
+   |---|---|
+   | `ACCESS_TEAM_DOMAIN` | your team domain, for example `myteam.cloudflareaccess.com` |
+
+6. Click **Add** again and add:
+
+   | Variable name | Value |
+   |---|---|
+   | `ACCESS_AUD` | the AUD tag from step 2 |
+
+7. Click **Deploy**. The variables do nothing until you do.
+
+**Check:**
+
+- Open your Flarehook address in a private browser window. Cloudflare asks you to sign in, by default with a code sent to your email. After signing in, you see the Flarehook **Alert log**.
+- Run this command (with your address). It must return `{"error":"unauthorized"}`. If it returns a web page instead, Part B is missing or its path is wrong.
+
+  ```sh
+  curl -X POST https://flarehook.example.workers.dev/ingest/test
+  ```
+
+If you see a message about the Access token instead of the dashboard, it says which value is wrong. See [Authentication: Checking the setup](Authentication#checking-the-setup).
 
 ## 4. Add a source
 
