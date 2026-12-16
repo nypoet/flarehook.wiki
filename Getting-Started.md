@@ -51,7 +51,7 @@ Let webhooks through:
 
 Connect Flarehook to Access:
 
-1. Open the first application again and copy its **Application Audience (AUD) Tag**. Do not copy the tag shown in the Worker's own settings; it can belong to a different application.
+1. Open the first application again and navigate to **Additional settings** → **AUD tag**. Copy the **Application Audience (AUD) Tag**. Do not copy the tag shown in the Worker's own settings; it can belong to a different application.
 2. Find your team domain under **Zero Trust** → **Settings**, for example `myteam.cloudflareaccess.com`.
 3. Go to **Workers & Pages** → your Worker → **Settings** → **Variables and Secrets**.
 4. Add two variables of type **Text**:
