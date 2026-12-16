@@ -28,6 +28,7 @@ Requests that change data are rejected with `403` when they carry an `Origin` he
 | `404` | `{"error":"not found"}` | Unknown ID |
 | `409` | `{"error":"a record with that slug already exists"}` | Duplicate source slug |
 | `500` | `{"error":"authentication is not configured correctly"}` | Missing settings for the chosen `AUTH_MODE` |
+| `500` | `{"error":"server misconfigured","message":"<message>"}` | Creating or updating a destination while `CHANNEL_SECRET_KEY` is missing or shorter than 32 characters. See [CHANNEL_SECRET_KEY](Installation#channel_secret_key). |
 
 ## Current user
 

@@ -147,7 +147,7 @@ Common errors:
 | `<Service> returned 401` / `403` / `404` | Wrong or revoked webhook URL, token or key |
 | `<Service> returned 429` | Rate limited by the service |
 | `<Service>: <error>` with no status code | The request failed before a response, for example a DNS error or no answer within 10 seconds |
-| `CHANNEL_SECRET_KEY is not configured` | The secret is missing. See [Installation](Installation#channel_secret_key). |
+| `CHANNEL_SECRET_KEY is not set.` | The secret is missing. See [Installation](Installation#channel_secret_key). |
 | A decryption error | `CHANNEL_SECRET_KEY` has changed since the destination was saved. The **Destinations** page shows `Stored config cannot be decrypted. Check CHANNEL_SECRET_KEY.` Restore the old key, or edit the destination and enter its settings again. |
 
 ### failed with no destinations listed
@@ -181,8 +181,18 @@ If the log says `sent` but nothing arrives, check the recipient's spam folder.
 | "Could not complete sign-in with the identity provider: `<reason>`." | The code exchange with the provider or the ID token check failed. The reason names the problem; fixes are listed under [Reasons for "Could not complete sign-in"](Authentication#reasons-for-could-not-complete-sign-in). |
 | `<email> is not allowed to use this Flarehook instance.` | Add the address to `ALLOWED_EMAILS` or one of the user's groups to `ALLOWED_GROUPS` |
 | `cross-origin request rejected` | A write request came from another site. Use the dashboard on the Worker's own hostname. |
+| Saving a destination fails with `CHANNEL_SECRET_KEY must be a random value of at least 32 characters. Generate one with: openssl rand -base64 32` | The key is shorter than 32 characters or is the old example value `replace-me`. Set a new key with `openssl rand -base64 32` under the Worker's **Variables and Secrets**, then save again. Destinations saved earlier keep working until you change the key; see [CHANNEL_SECRET_KEY](Installation#channel_secret_key) before changing it. |
+| Saving a destination fails with `CHANNEL_SECRET_KEY is not set.` | The secret is missing. Set it as described in [CHANNEL_SECRET_KEY](Installation#channel_secret_key). |
 
 More sign-in errors are listed under [Sign-in errors](Authentication#sign-in-errors).
+
+## Deploy to Cloudflare button
+
+If the button or its setup page hangs on "Loading dashboard..." behind the "Select an account to continue" list, which has been seen with several accounts while already signed in, open this address instead, with your account ID from the dashboard's address bar:
+
+```
+https://dash.cloudflare.com/<ACCOUNT_ID>/workers-and-pages/create/deploy-to-workers?repository=https://github.com/nypoet/flarehook
+```
 
 ## Changes do not apply
 

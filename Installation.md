@@ -31,7 +31,7 @@ pnpm dev
 
 Before starting, edit `.dev.vars`:
 
-- Set `CHANNEL_SECRET_KEY` to a random value (see [below](#channel_secret_key)).
+- Set `CHANNEL_SECRET_KEY` to a random value of at least 32 characters (see [below](#channel_secret_key)).
 - Uncomment `DEV_BYPASS_AUTH=true` to skip the dashboard sign-in while developing.
 
 Do not commit `.dev.vars`.
@@ -46,14 +46,18 @@ There are two ways to deploy: the Deploy to Cloudflare button, or from your mach
 
 ### Deploy to Cloudflare button
 
-The README has a **Deploy to Cloudflare** button. It:
+The README has a **Deploy to Cloudflare** button. The setup page asks you to pick a Cloudflare account, then:
 
-1. Copies the Flarehook repository to your GitHub account.
+1. Copies the Flarehook repository to your GitHub account. You choose the Worker name and the D1 database name.
 2. Creates the D1 database.
-3. Asks for `CHANNEL_SECRET_KEY`. Generate it with `openssl rand -base64 32` and keep a copy (see [CHANNEL_SECRET_KEY](#channel_secret_key)).
-4. Builds and deploys the Worker with Workers Builds, using the project's build and deploy scripts.
+3. Asks for `CHANNEL_SECRET_KEY`. The field starts empty. Paste the output of `openssl rand -base64 32` and keep a copy (see [CHANNEL_SECRET_KEY](#channel_secret_key)).
+4. Builds and deploys the Worker with Workers Builds, using the project's build and deploy commands. Keep the commands the setup page fills in.
 
-Your copy of the repository is connected to the Worker through Workers Builds, so pushes to its main branch deploy again. See [Updating a button install](#updating-a-button-install).
+Leave the setup page's **Protect with Access** option off, and set up Access afterwards as described on the [Authentication](Authentication) page. Flarehook needs the `/ingest/` path to bypass Access so webhooks can reach it, and it needs `ACCESS_TEAM_DOMAIN` and `ACCESS_AUD` set. An Access application that only covers the whole hostname blocks every webhook.
+
+Your copy of the repository is connected to the Worker through Workers Builds, so pushes to it deploy again. See [Updating a button install](#updating-a-button-install).
+
+If the setup page hangs on "Loading dashboard...", see [Troubleshooting](Troubleshooting#deploy-to-cloudflare-button).
 
 ### Deploy from your machine
 
@@ -100,9 +104,10 @@ To serve Flarehook on your own domain instead of `workers.dev`, add a custom dom
 Destination settings (webhook URLs, bot tokens, API keys) are stored in D1 encrypted with AES-GCM. The encryption key is derived from the `CHANNEL_SECRET_KEY` secret.
 
 - Generate it with `openssl rand -base64 32`.
+- It must be at least 32 characters long. Flarehook refuses to save a destination when the key is missing, shorter than 32 characters or the old example value `replace-me`. The dashboard then shows `CHANNEL_SECRET_KEY must be a random value of at least 32 characters. Generate one with: openssl rand -base64 32` (or `CHANNEL_SECRET_KEY is not set.`), and nothing is saved. The check only applies when saving: destinations saved earlier with a shorter key still decrypt and deliver. Editing one of them fails until you set a longer key, and a new key means entering every destination's settings again (see the next point).
 - Keep a copy somewhere safe. Stored destination settings cannot be decrypted without it.
 - Changing it makes every existing destination fail to decrypt. The **Destinations** page then shows `Stored config cannot be decrypted. Check CHANNEL_SECRET_KEY.` for each one, and deliveries to them fail until you edit them and enter their settings again.
-- If the secret is missing, every delivery fails with `CHANNEL_SECRET_KEY is not configured`.
+- If the secret is missing, every delivery fails with `CHANNEL_SECRET_KEY is not set.`
 
 For local development, set it in `.dev.vars`. For a deployed Worker, the Deploy to Cloudflare button asks for it, or you set it with `wrangler secret put`. It can also be changed later in the Worker's **Variables and Secrets** settings.
 
@@ -274,17 +279,51 @@ Check the [changelog](https://github.com/nypoet/flarehook/blob/main/CHANGELOG.md
 
 ### Updating a button install
 
-The Deploy to Cloudflare button creates a copy of the repository in your GitHub account, not a fork, so GitHub's **Sync fork** button is not available. Workers Builds deploys your copy whenever you push to it, so to update, merge the upstream changes into your copy and push:
+The Deploy to Cloudflare button creates a copy of the repository in your GitHub account, not a fork, so GitHub's **Sync fork** button is not available. The copy starts with a single commit (`source repo import`) that shares no history with the upstream repository. It is identical to upstream except for a few lines the setup page changed:
+
+- in `wrangler.jsonc`: the Worker `name`, the `database_name`, and an added `database_id`,
+- in `package.json`: the `name`.
+
+Workers Builds deploys your copy whenever you push to it, so to update, merge the upstream changes into your copy and push.
+
+#### First update
 
 ```sh
 git clone https://github.com/<your account>/<your copy>.git
 cd <your copy>
 git remote add upstream https://github.com/nypoet/flarehook.git
 git fetch upstream
+git merge upstream/main --allow-unrelated-histories
+```
+
+Because the histories are unrelated, expect conflicts in `wrangler.jsonc`, `package.json` and any file that changed upstream since your copy was made. Take the upstream version of everything:
+
+```sh
+git checkout --theirs .
+```
+
+Then open `wrangler.jsonc` and put back your own values for the Worker `name` and, in the `d1_databases` entry, `database_name` and `database_id`. The `name` in `package.json` is cosmetic and can stay as upstream has it.
+
+The database lines matter. Without a `database_id`, the deploy looks up a database named `flarehook` and creates one if it does not exist, so your instance would start again with an empty database. `pnpm exec wrangler d1 list` shows your database's name and ID if you no longer have them.
+
+Commit and push:
+
+```sh
+git add -A
+git commit -m "Merge upstream Flarehook"
+git push
+```
+
+The push starts a new build and deploy, and `scripts/deploy.mjs` applies any new migrations.
+
+#### Later updates
+
+After the first merge your copy shares history with upstream, so this is enough:
+
+```sh
+git fetch upstream
 git merge upstream/main
 git push
 ```
 
-The first merge may need `--allow-unrelated-histories` if your copy does not share history with the upstream repository. If you have not changed anything in your copy, the merge has no conflicts.
-
-The push starts a new build and deploy, which also applies new migrations.
+Conflicts only happen if upstream changes the same lines you kept, such as the database entry in `wrangler.jsonc`. Keep your values there.
