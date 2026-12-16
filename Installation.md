@@ -228,7 +228,7 @@ The local database is stored under `.wrangler/`. Do not commit `.dev.vars`.
 
 ## Updating
 
-Check the [changelog](https://github.com/nypoet/flarehook/blob/main/CHANGELOG.md) first. Every deploy applies new migrations automatically.
+Check the [changelog](https://github.com/nypoet/flarehook/blob/main/CHANGELOG.md) first. Every deploy applies new database migrations automatically, whichever way you update. For example, v1.2.0 adds migration `0002`, which the deploy (`pnpm run deploy`, Workers Builds or the release workflow) applies for you.
 
 ### From your machine
 
@@ -240,48 +240,59 @@ pnpm run deploy
 
 ### Updating a button install
 
-The button makes a copy of the repository, not a fork, so GitHub's **Sync fork** is not available. The copy starts with one commit (`source repo import`) with no shared history. It differs from upstream only in:
+A Deploy to Cloudflare install is a copy of the repository in your GitHub account, and Workers Builds deploys every push to it. The **Update Flarehook** workflow updates the copy to the latest release in one commit, without any local git commands.
 
-- `wrangler.jsonc`: the Worker `name`, `database_name`, and an added `database_id`
-- `package.json`: `name`
+#### Add the workflow (copies made before v1.2.0)
 
-Workers Builds deploys each push to your copy. To update, merge upstream into it and push.
+Copies made from v1.2.0 on already have it; skip to [Run the update](#run-the-update). For an older copy, add it once:
 
-**First update:**
+1. Open [`.github/workflows/update-flarehook.yml`](https://github.com/nypoet/flarehook/blob/main/.github/workflows/update-flarehook.yml) in the Flarehook repository, click **Raw**, and copy the whole file.
+2. Open your copy on GitHub. Click **Add file** → **Create new file**.
+3. Name it `.github/workflows/update-flarehook.yml`. Typing `/` creates the folders.
+4. Paste the contents and click **Commit changes**.
 
-1. Merge upstream:
+#### Run the update
 
-   ```sh
-   git clone https://github.com/<your account>/<your copy>.git
-   cd <your copy>
-   git remote add upstream https://github.com/nypoet/flarehook.git
-   git fetch upstream
-   git merge upstream/main --allow-unrelated-histories
-   ```
+1. In your copy on GitHub, open the **Actions** tab. If GitHub asks to enable workflows, enable them.
+2. Click **Update Flarehook** in the sidebar.
+3. Click **Run workflow**, then **Run workflow** again in the menu that opens.
+4. Wait for the run to finish. It commits `Update Flarehook to vX.Y.Z` and pushes.
+5. Workers Builds deploys the push and applies new migrations.
 
-2. Expect conflicts in `wrangler.jsonc`, `package.json` and any file changed upstream since the copy was made. Take the upstream version of everything:
+**Check:** the new deployment is listed under **Workers & Pages** → your Worker → **Deployments** (or in its build log), and the dashboard works. If the run log says `Already on vX.Y.Z or newer`, there is nothing to update.
 
-   ```sh
-   git checkout --theirs .
-   ```
+#### Automatic updates
 
-3. In `wrangler.jsonc`, put back your Worker `name` and, in `d1_databases`, your `database_name` and `database_id`. The `package.json` name is cosmetic.
-4. Commit and push:
+To update every day without clicking:
 
-   ```sh
-   git add -A
-   git commit -m "Merge upstream Flarehook"
-   git push
-   ```
+1. In your copy, go to **Settings** → **Secrets and variables** → **Actions**.
+2. Open the **Variables** tab and click **New repository variable**.
+3. Set **Name** to `FLAREHOOK_AUTO_UPDATE` and **Value** to `true`, then click **Add variable**.
 
-Do not skip step 3. Without your `database_id`, the deploy looks for a database named `flarehook`, creates one if missing, and your instance starts with an empty database. `pnpm exec wrangler d1 list` shows the name and ID if you need them.
+The workflow then runs once a day and updates when there is a new release. Delete the variable to stop.
 
-**Later updates** share history, so this is enough:
+#### What the update keeps
+
+| Kept from your copy | Replaced with the release |
+|---|---|
+| Worker `name`, `database_name` and `database_id` in `wrangler.jsonc` | Every other line of `wrangler.jsonc` |
+| `name` in `package.json` | The rest of `package.json` |
+| Everything in `.github/workflows` | Every other file |
+
+Edits you made to other files are lost. The workflow never changes your copy's workflows, because GitHub does not let a workflow's token change them. To update `update-flarehook.yml` itself, repeat [Add the workflow](#add-the-workflow-copies-made-before-v120) and replace the file's contents.
+
+#### Without the workflow
+
+The same update can run from a clone of your copy. The working tree must be clean:
 
 ```sh
-git fetch upstream
-git merge upstream/main
-git push
+git clone https://github.com/<your account>/<your copy>.git
+cd <your copy>
+git remote add upstream https://github.com/nypoet/flarehook.git
+git fetch --tags upstream
+latest=$(git tag --list 'v*' --sort=-v:refname | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | head -n 1)
+git show "$latest:scripts/update-from-upstream.mjs" > /tmp/update-from-upstream.mjs
+node /tmp/update-from-upstream.mjs
 ```
 
-Conflicts only happen if upstream changes the lines you kept. Keep your values.
+It commits and pushes like the workflow.

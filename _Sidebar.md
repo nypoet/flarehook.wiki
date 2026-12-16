@@ -19,6 +19,7 @@
 - [Telegram](Telegram)
 - [ntfy](ntfy)
 - [Pushover](Pushover)
+- [Signal](Signal)
 - [Slack](Slack)
 - [Email](Email)
 

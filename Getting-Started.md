@@ -209,7 +209,7 @@ Changes can take a minute to apply. If you see a message about the Access token 
 
 **Check:** the channel shows a message titled `Test alert from Flarehook`.
 
-For Telegram, ntfy, Pushover, Slack or email, follow the destination's page in the [sidebar](Home#destinations) instead. The public ntfy.sh server limits messages per IP address, and Cloudflare Workers share their outgoing addresses, so use your own ntfy server or an ntfy.sh account token (see [ntfy](ntfy)).
+For Telegram, ntfy, Pushover, Signal, Slack or email, follow the destination's page in the [sidebar](Home#destinations) instead. The public ntfy.sh server limits messages per IP address, and Cloudflare Workers share their outgoing addresses, so use your own ntfy server or an ntfy.sh account token (see [ntfy](ntfy)).
 
 ## 6. Add a routing rule
 
@@ -250,3 +250,4 @@ If nothing arrives, the alert log entry says why. See [Troubleshooting](Troubles
 - Learn how repeats and flapping are handled: [Deduplication](Deduplication).
 - Put Flarehook on your own domain and add a stricter rate limit: [Limits and hardening](Limits-and-Hardening).
 - Back up the database: [Installation: Backups](Installation#backups).
+- Keep Flarehook up to date. A button install updates from GitHub's **Actions** tab, or daily on its own: [Updating a button install](Installation#updating-a-button-install).

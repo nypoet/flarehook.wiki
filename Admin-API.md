@@ -108,7 +108,7 @@ The source's alerts that were queued for a quiet hours digest or held back by fl
 |---|---|---|
 | `id` | number | |
 | `name` | string | |
-| `type` | string | `discord`, `telegram`, `ntfy`, `pushover`, `slack` or `email` |
+| `type` | string | `discord`, `telegram`, `ntfy`, `pushover`, `signal`, `slack` or `email` |
 | `enabled` | boolean | |
 | `config` | object | Settings, with secret fields masked |
 | `config_error` | string, optional | `Stored config cannot be decrypted. Check CHANNEL_SECRET_KEY.` when the settings cannot be read |
@@ -124,6 +124,7 @@ Secret fields are returned as the placeholder `••••••••` (eight 
 | `telegram` | `botToken` |
 | `ntfy` | `token` |
 | `pushover` | `appToken`, `userKey` |
+| `signal` | `password`, `accessClientSecret` |
 | `slack` | `webhookUrl` |
 | `email` | none |
 

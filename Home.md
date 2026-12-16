@@ -2,7 +2,7 @@
 
 Flarehook is a homelab alert router and notification gateway that runs on Cloudflare Workers.
 
-It receives webhooks from the services in your homelab, converts them into one common alert format, drops repeats, applies your routing rules, and sends what is left to Discord, Telegram, ntfy, Pushover, Slack or email. State is kept in a Cloudflare D1 database.
+It receives webhooks from the services in your homelab, converts them into one common alert format, drops repeats, applies your routing rules, and sends what is left to Discord, Telegram, ntfy, Pushover, Signal, Slack or email. State is kept in a Cloudflare D1 database.
 
 ```
 service --webhook--> /ingest/<source> --> adapter --> routing --> dedup --> destinations
@@ -40,6 +40,7 @@ For details, see:
 - [Telegram](Telegram)
 - [ntfy](ntfy)
 - [Pushover](Pushover)
+- [Signal](Signal) (through your own signal-cli-rest-api)
 - [Slack](Slack)
 - [Email](Email) (Cloudflare Email Routing)
 
