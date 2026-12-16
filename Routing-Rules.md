@@ -102,6 +102,8 @@ In the alert log, a digest appears as its own entry with the source `digest` and
 
 Queued alerts are also sent with the next scheduled run, without waiting for the window to end, when the rule is disabled or deleted or its quiet hours are removed. If the destination is deleted, alerts queued for it are discarded. Alerts queued for a destination that is disabled when the digest is due are discarded as well.
 
+If the source that sent an alert is deleted, its queued alerts are discarded.
+
 Queued alerts that are still in the queue after 7 days are removed by the daily cleanup.
 
 ### Critical alerts

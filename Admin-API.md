@@ -95,7 +95,9 @@ Generates a new token. The old token stops working at once. Returns `token`, `we
 
 ### `DELETE /api/admin/sources/:id`
 
-Returns `204`. Webhooks to the slug are then rejected with `401`. Existing alert log entries are kept.
+Returns `204`. Webhooks to the slug are then rejected with `401`.
+
+The source's alerts that were queued for a quiet hours digest or held back by flap damping are discarded, and its deduplication state is removed. Existing alert log entries are kept until log retention removes them.
 
 ## Destinations
 
@@ -206,7 +208,7 @@ Sets the priorities to 10, 20, 30 and so on in the given order. Returns `{"statu
 
 ### `DELETE /api/admin/rules/:id`
 
-Deletes the rule and its entries in the digest queue. Returns `204`.
+Deletes the rule. Alerts it had queued for a digest stay queued and are sent with the next scheduled run. Returns `204`.
 
 ## Settings
 

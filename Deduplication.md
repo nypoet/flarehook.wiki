@@ -99,6 +99,8 @@ A released held alert goes through the routing rules as they are at that moment,
 
 Only the latest held alert per fingerprint is kept: another firing alert within the same cooldown replaces it.
 
+Deleting a source discards its held alerts and removes its deduplication state. If a source with the same slug is created later, it starts with no known incidents, so a recovery for an alert sent before the deletion is not delivered.
+
 Flap damping only applies after a recovery. A firing alert that follows an `info` notification for the same fingerprint is delivered, even within the cooldown. For example, an Uptime Kuma monitor that leaves maintenance and goes down at once is reported right away.
 
 ## Effective severity

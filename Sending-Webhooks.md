@@ -26,7 +26,7 @@ On the source's card:
 - **Edit** changes the name, the field mapping and **Store raw payloads**. The slug and type cannot be changed; create a new source instead.
 - **Disable** makes the source reject all requests with `401` until you enable it again.
 - **New token** replaces the token. The old token stops working immediately. Use it if you lose the token.
-- **Delete** removes the source. Webhooks sent to it are then rejected.
+- **Delete** removes the source. Webhooks sent to it are then rejected with `401`. Deleting a source also discards the alerts it had queued for a quiet hours digest or held back by flap damping, and removes its deduplication state. Past alert log entries stay until log retention removes them.
 
 Create one source per service instance. Two Proxmox clusters, for example, should be two sources with different slugs and tokens.
 

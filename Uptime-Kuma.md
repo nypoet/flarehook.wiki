@@ -41,7 +41,7 @@ Recoveries keep the `critical` severity so they match the same [routing rules](R
 |---|---|
 | `fingerprint` | `uptime-kuma:<source slug>:monitor:<monitor id>` |
 | `message` | `heartbeat.msg`, or the top-level `msg` if empty |
-| `url` | `monitor.url` when it is an `http` or `https` URL |
+| `url` | The `target` (below) when it starts with `http` |
 | `timestamp` | `heartbeat.time`, read as UTC |
 
 Tags:
@@ -50,8 +50,20 @@ Tags:
 |---|---|
 | `monitor` | Monitor name |
 | `monitor_type` | Monitor type, for example `http`, `ping`, `docker` |
-| `target` | `monitor.url`, or `monitor.hostname` for monitors without a URL |
+| `target` | The address the monitor checks, taken from the field that belongs to its type (see below) |
 | `ping` | Response time, for example `23 ms`, when present |
+
+The `target` tag and the link depend on the monitor type:
+
+| Monitor type | Target |
+|---|---|
+| `http`, `keyword`, `json-query`, `real-browser` | `monitor.url` |
+| `port`, `gamedig`, `steam`, `mqtt`, `smtp` | `monitor.hostname:monitor.port` (the hostname alone if no port is set) |
+| `ping`, `dns`, `tailscale-ping`, `snmp`, `radius` | `monitor.hostname` |
+| `docker` | `monitor.docker_container` |
+| `group`, `push` and all other types | none |
+
+Uptime Kuma keeps a monitor's `url` when you change the monitor's type or clone it, so a DNS monitor can still carry the URL of an unrelated web service. Reading only the field that belongs to the type keeps the link and the `target` tag pointing at what the monitor actually checks. Only HTTP-style targets become a link; host names, ports and container names appear as the `target` tag only.
 
 Because pending and down share a fingerprint, a monitor that goes from pending to down is an escalation from `warning` to `critical` and is always delivered. See [Deduplication](Deduplication).
 
