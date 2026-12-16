@@ -29,6 +29,8 @@ This applies to Uptime Kuma and any other service. Every webhook that reaches Fl
 
 The most common cause is Cloudflare Access. If the `ingest/` application is missing, or its hostname or path is wrong, Access redirects the webhook to its sign-in page. The service follows the redirect, gets `200` from the sign-in page, and reports success.
 
+From version 1.1.1, the **Sources** and **Alert log** pages show **Cloudflare Access is blocking webhooks.** when this happens.
+
 Check with curl, using your address and slug:
 
 ```sh

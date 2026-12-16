@@ -285,5 +285,6 @@ These are outside `/api/admin`. Flarehook does not ask for sign-in on them, alth
 | Endpoint | Meaning |
 |---|---|
 | `GET /api/health` | Returns `{"status":"ok"}`. Behind Access unless you bypass it, like the rest of the hostname. |
+| `GET /ingest/check` | Returns `204` with no body and needs no token. The dashboard calls it without cookies to check that Cloudflare Access lets webhooks through. |
 | `POST /ingest/<slug>` | Webhook intake, see [Sending webhooks](Sending-Webhooks) |
 | `/auth/login`, `/auth/callback`, `POST /auth/logout` | OIDC sign-in, see [Authentication](Authentication#openid-connect). Return `404` in Access mode. |
