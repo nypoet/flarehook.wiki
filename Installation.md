@@ -50,9 +50,9 @@ The `wrangler secret put` step is needed only once. `pnpm db:migrate:remote` sti
 
 ### After deploying
 
-1. Check that the Worker runs: `https://flarehook.example.workers.dev/api/health` returns `{"status":"ok"}`.
+1. Check that the Worker runs: `https://flarehook.example.workers.dev/api/health` returns `{"status":"ok"}`. Do this before setting up Access; afterwards this path requires sign-in too.
 2. Set up sign-in. Until you do, the dashboard loads but every admin request fails. Use either:
-   - **Cloudflare Access** (`AUTH_MODE` `access`, the default), or
+   - **Cloudflare Access** (`AUTH_MODE` `access`, the default). The quickest way is the [setup command](Authentication#setup-command): `pnpm run setup:access -- --email you@example.com` with a Cloudflare API token.
    - **OpenID Connect** (`AUTH_MODE` `oidc`) with your own identity provider.
 
    Both are described on [Authentication](Authentication).

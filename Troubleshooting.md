@@ -23,6 +23,26 @@ pnpm exec wrangler d1 execute DB --remote --command \
 
 To follow the Worker's own logs while you send a test webhook, run `pnpm exec wrangler tail`, or open **Workers & Pages** → your Worker → **Observability** in the Cloudflare dashboard.
 
+## The service says the test succeeded, but nothing is in the Alert log
+
+This applies to Uptime Kuma and any other service. Every webhook that reaches Flarehook with a valid token and a readable body is logged, even when no routing rule matches. An empty **Alert log** means the request never got there.
+
+The most common cause is Cloudflare Access. If the `ingest/` application is missing, or its hostname or path is wrong, Access redirects the webhook to its sign-in page. The service follows the redirect, gets `200` from the sign-in page, and reports success.
+
+Check with curl, using your address and slug:
+
+```sh
+curl -i -X POST https://flarehook.example.workers.dev/ingest/kuma
+```
+
+| Response | Meaning |
+|---|---|
+| `302` with a `Location` on `...cloudflareaccess.com` | Access blocks webhooks. Fix the `ingest/` application ([Authentication](Authentication#2-let-webhooks-through)), or run the [setup command](Authentication#setup-command). |
+| `401` with `{"error":"unauthorized"}` | Requests reach Flarehook. Check the service's URL (slug) and its `Authorization` header or token. See [401 unauthorized](#401-unauthorized). |
+| `404`, or a web page | The URL is wrong. It must be `https://<your address>/ingest/<slug>`. |
+
+Once Access is set up, only `/ingest/` bypasses it. Every other path, including `/api/health`, redirects to the sign-in page when called from curl or a monitoring tool.
+
 ## 401 unauthorized
 
 The response is the same for every cause, so check each:

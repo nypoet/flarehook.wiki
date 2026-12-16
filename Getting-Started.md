@@ -30,15 +30,58 @@ To deploy from your machine instead, see [Installation](Installation#deploy-from
 
 Your Flarehook address is listed in the Cloudflare dashboard under **Workers & Pages** → your Worker → **Settings** → **Domains & Routes**. It looks like `https://flarehook.example.workers.dev`. This guide uses that placeholder.
 
-**Check:** `https://flarehook.example.workers.dev/api/health` shows `{"status":"ok"}`.
+**Check:** `https://flarehook.example.workers.dev/api/health` shows `{"status":"ok"}`. (After the next section, this address requires sign-in like the rest of the dashboard.)
 
 ## 3. Secure the dashboard with Cloudflare Access
 
-Until this section is done, the dashboard only shows an error about Cloudflare Access. Do the three parts below in order, and do not skip any step. They take about ten minutes.
+Until this section is done, the dashboard only shows an error about Cloudflare Access. Choose one option:
+
+- **Option 1** sets up Access with one command. It needs a terminal with Node.js 22 or newer and pnpm.
+- **Option 2** does the same by hand in the Cloudflare dashboard, in about ten minutes.
 
 To use your own identity provider instead of Access, follow [Authentication: OpenID Connect](Authentication#openid-connect) and skip to step 4.
 
-### Your address
+### Option 1 (recommended): run the setup command
+
+1. Open Zero Trust once in the Cloudflare dashboard (click **Zero Trust** in the sidebar), so your team exists.
+2. Create an API token: **My Profile** → **API Tokens** → **Create Token** → **Create Custom Token**. Give it these account permissions:
+
+   | Permission | Access |
+   |---|---|
+   | **Access: Apps and Policies** | **Edit** |
+   | **Access: Organizations, Identity Providers, and Groups** | **Read** |
+   | **Workers Scripts** | **Edit** |
+
+3. Save the token in a file only you can read, and paste the token into it:
+
+   ```sh
+   mkdir -p ~/.config/flarehook
+   install -m 600 /dev/null ~/.config/flarehook/cf-token
+   ```
+
+4. Get the code, if you do not have it yet. With the button, clone your own copy; otherwise clone `https://github.com/nypoet/flarehook.git`.
+
+   ```sh
+   git clone https://github.com/<your account>/<your copy>.git
+   cd <your copy>
+   pnpm install
+   ```
+
+5. See what the command would do:
+
+   ```sh
+   CLOUDFLARE_API_TOKEN="$(cat ~/.config/flarehook/cf-token)" pnpm run setup:access -- --email you@example.com --dry-run
+   ```
+
+6. Run it again without `--dry-run`. It prints `Done.` and the address to open.
+
+If the token can see more than one account, the command lists them; set `CLOUDFLARE_ACCOUNT_ID` to one of the IDs and run it again. The Worker name comes from `wrangler.jsonc`; pass `--worker <name>` if yours differs, and `--hostname <host>` for a custom domain. Other options are on [Authentication](Authentication#setup-command). Delete the token in **API Tokens** afterwards if you will not rerun the command.
+
+### Option 2: set it up in the dashboard
+
+Do the three parts below in order, and do not skip any step.
+
+#### Your address
 
 You need your Flarehook address from step 2, for example `https://flarehook.example.workers.dev`. Cloudflare asks for it in three parts. Write yours down before you start:
 
@@ -48,7 +91,7 @@ You need your Flarehook address from step 2, for example `https://flarehook.exam
 | **Domain** | Everything after the first dot | `example.workers.dev` |
 | **Path** | Depends on the application, given below | |
 
-### Part A: protect the dashboard
+#### Part A: protect the dashboard
 
 This application makes everyone sign in before they can open Flarehook, and lets only your email address in.
 
@@ -82,7 +125,7 @@ This application makes everyone sign in before they can open Flarehook, and lets
 
 **Check:** **Flarehook** is listed under **Access controls** → **Applications**.
 
-### Part B: let webhooks through
+#### Part B: let webhooks through
 
 Without this application, Access also blocks your services, and no alert ever reaches Flarehook.
 
@@ -111,7 +154,7 @@ This is safe: every webhook still needs its source's token, which Flarehook chec
 
 **Check:** **Access controls** → **Applications** lists both **Flarehook** and **Flarehook webhooks**.
 
-### Part C: connect Flarehook to Access
+#### Part C: connect Flarehook to Access
 
 Flarehook needs two values to check that a sign-in really came from your Access application.
 
@@ -135,16 +178,16 @@ Flarehook needs two values to check that a sign-in really came from your Access 
 
 7. Click **Deploy**. The variables do nothing until you do.
 
-**Check:**
+### Check
 
 - Open your Flarehook address in a private browser window. Cloudflare asks you to sign in, by default with a code sent to your email. After signing in, you see the Flarehook **Alert log**.
-- Run this command (with your address). It must return `{"error":"unauthorized"}`. If it returns a web page instead, Part B is missing or its path is wrong.
+- Run this command (with your address). It must return `{"error":"unauthorized"}`. If it returns a web page or a redirect instead, the `ingest/` application is missing or wrong: run the command again, or check Part B.
 
   ```sh
   curl -X POST https://flarehook.example.workers.dev/ingest/test
   ```
 
-If you see a message about the Access token instead of the dashboard, it says which value is wrong. See [Authentication: Checking the setup](Authentication#checking-the-setup).
+Changes can take a minute to apply. If you see a message about the Access token instead of the dashboard, it says which value is wrong. See [Authentication: Checking the setup](Authentication#checking-the-setup).
 
 ## 4. Add a source
 

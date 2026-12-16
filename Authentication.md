@@ -15,6 +15,57 @@ If the chosen mode's settings are missing, the dashboard loads but shows `authen
 
 Access signs you in before a request reaches the Worker. Flarehook then checks the Access token (the `Cf-Access-Jwt-Assertion` header or the `CF_Authorization` cookie) against your team's signing keys, issuer and application audience. Who may sign in is decided by your Access policies only; `ALLOWED_EMAILS` and `ALLOWED_GROUPS` do not apply.
 
+Set it up with the [setup command](#setup-command), or by hand with [steps 1 to 3](#1-protect-the-hostname) below. Both give the same result.
+
+### Setup command
+
+`scripts/setup-access.mjs` sets up Access through the Cloudflare API. Run it from a clone of the repository (for a button install, your copy) after `pnpm install`:
+
+```sh
+CLOUDFLARE_API_TOKEN="$(cat ~/.config/flarehook/cf-token)" pnpm run setup:access -- --email you@example.com
+```
+
+| Option | Meaning |
+|---|---|
+| `--email <address>` | Who may sign in. Repeat for several people. Required. |
+| `--hostname <host>` | Flarehook's hostname. Default: `<worker>.<workers.dev subdomain>.workers.dev`. Set it for a custom domain. |
+| `--worker <name>` | Worker name. Default: `name` in `wrangler.jsonc`. |
+| `--dry-run` | Show what would change without changing anything |
+| `--help` | Show the options |
+
+Set `CLOUDFLARE_ACCOUNT_ID` too if the token can see more than one account. Without it, the command lists the accounts and their IDs.
+
+**API token.** Create it under **My Profile** → **API Tokens** → **Create Token** → **Create Custom Token**, with these account permissions:
+
+| Permission | Access |
+|---|---|
+| **Access: Apps and Policies** | **Edit** |
+| **Access: Organizations, Identity Providers, and Groups** | **Read** |
+| **Workers Scripts** | **Edit** |
+
+Keep it in a file only you can read, for example `mkdir -p ~/.config/flarehook && install -m 600 /dev/null ~/.config/flarehook/cf-token`, then paste the token into that file. Revoke the token when you no longer need to rerun the command.
+
+**What it does:**
+
+1. Creates or updates two reusable policies: **Flarehook owner** (Allow, the given emails) and **Flarehook webhooks** (Bypass, Everyone).
+2. Creates two applications: **Flarehook** for the hostname and **Flarehook webhooks** for the hostname with path `ingest/`. If an application for one of these already exists, it attaches the policy to it, without renaming it or removing its other policies.
+3. Stores `AUTH_MODE` (`access`), `ACCESS_TEAM_DOMAIN` and `ACCESS_AUD` as Worker secrets. No **Deploy** click is needed, and other variables and secrets are left alone.
+
+It is safe to run again, for example to add an email address. Pass every address each time: the **Flarehook owner** policy is set to exactly the emails given.
+
+**Messages:**
+
+| Message | Meaning |
+|---|---|
+| Zero Trust is not set up for this account | Open **Zero Trust** in the Cloudflare dashboard once to create your team, then rerun |
+| The token can access N accounts | Set `CLOUDFLARE_ACCOUNT_ID` to one of the listed IDs |
+| ... The API token is missing a permission | Check the token's permissions against the table above |
+| Access is set up, but the Worker settings could not be changed | The Worker has **Text** variables named `AUTH_MODE`, `ACCESS_TEAM_DOMAIN` or `ACCESS_AUD`, for example from the manual steps. Delete them under **Variables and Secrets**, click **Deploy**, and rerun. |
+| Warning: the application ... also has a Bypass policy | Bypass skips sign-in, so Flarehook gets no Access token and refuses everyone. Remove that policy from the application. |
+| Warning: the application ... has other policies | Check that they only let in people you trust |
+
+Changes can take a minute to apply.
+
 ### 1. Protect the hostname
 
 1. In the Cloudflare dashboard, go to **Zero Trust** → **Access controls** → **Applications**.
