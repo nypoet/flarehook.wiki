@@ -82,9 +82,27 @@ When an alert matches a rule during its quiet hours:
 | **Drop the notification** | The alert is not sent to this rule's destinations |
 | **Queue for a digest** | The alert is stored in the digest queue for each of this rule's destinations |
 
-Sending the digest is the job of a scheduled task that is not part of the current release. Until then, queued alerts are stored in the digest queue but not sent.
-
 If one rule queues a destination for the digest and another matching rule delivers to the same destination right away, the alert is delivered right away and not queued.
+
+### Digests
+
+A [scheduled job](Installation#scheduled-jobs) runs every five minutes. Once a rule's quiet window has ended, it sends the alerts queued by that rule as one message per destination. With quiet hours from `23:00` to `07:00`, the digest goes out in the first run after 07:00 in the configured time zone.
+
+The digest is an info message titled `Quiet hours digest: N alerts`, with the rule name as a `rule` tag. Each line shows the status label, title, source and local time of one alert:
+
+```
+• [Critical] Jellyfin is down (kuma, 02:14)
+• [Resolved] Jellyfin is up (kuma, 02:31)
+• [Warning] Sonarr health: issue (media, 03:05)
+```
+
+Up to 30 alerts are listed. Any further alerts are counted in a last line such as `…and 12 more.`
+
+In the alert log, a digest appears as its own entry with the source `digest` and the result `sent` or `failed`. A failed digest is [retried](Troubleshooting#retries) like any other delivery.
+
+Queued alerts are also sent with the next scheduled run, without waiting for the window to end, when the rule is disabled or deleted or its quiet hours are removed. If the destination is deleted, alerts queued for it are discarded. Alerts queued for a destination that is disabled when the digest is due are discarded as well.
+
+Queued alerts that are still in the queue after 7 days are removed by the daily cleanup.
 
 ### Critical alerts
 

@@ -97,8 +97,12 @@ Every alert that passes authentication and parsing is written to the `alert_logs
 |---|---|
 | `fingerprint`, `source_slug`, `status`, `severity`, `title`, `message` | From the alert. `severity` is the effective severity. |
 | `action_taken` | `sent`, `partial`, `failed`, `deduplicated`, `queued_digest`, `dropped` or `no_route` |
-| `destinations_notified_json` | Per destination: `id`, `name`, `type`, `ok`, and `error` for failures. Digest entries show `queued: true`. |
+| `destinations_notified_json` | Per destination: `id`, `name`, `type`, `ok`, and `error` for failures. `retrying: true` while [retries](Troubleshooting#retries) are pending, and `attempts` once a retried delivery has finished. Digest entries show `queued: true`. |
 | `raw_json` | Original payload when the source has **Store raw payloads** turned on, cut at 32,768 characters |
 | `created_at` | Unix time in milliseconds |
+
+Quiet hours digests are logged as their own entries, with `digest` as the source and a fingerprint of the form `digest:rule:<rule id>:destination:<destination id>`.
+
+The [daily cleanup](Installation#scheduled-jobs) removes entries older than the **Keep alert log for (days)** setting.
 
 See [Troubleshooting](Troubleshooting#reading-the-alert-log) for queries.

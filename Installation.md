@@ -45,7 +45,7 @@ openssl rand -base64 32 | pnpm exec wrangler secret put CHANNEL_SECRET_KEY
 What each step does:
 
 1. `wrangler login` authorizes Wrangler against your Cloudflare account.
-2. `pnpm run deploy` builds the project and runs `wrangler deploy`. On the first deploy, Wrangler creates the D1 database (see [The D1 database](#the-d1-database)).
+2. `pnpm run deploy` builds the project and runs `wrangler deploy`. On the first deploy, Wrangler creates the D1 database (see [The D1 database](#the-d1-database)). The deploy also registers the two cron triggers for the [scheduled jobs](#scheduled-jobs) and the ingest [rate limit](Limits-and-Hardening#built-in-rate-limit).
 3. `wrangler d1 migrations apply DB --remote` creates the tables in the remote database. `pnpm db:migrate:remote` runs the same command. Run it again after updating Flarehook if the update adds migrations.
 4. `wrangler secret put CHANNEL_SECRET_KEY` stores the encryption key as a Worker secret.
 
@@ -183,9 +183,41 @@ Everything the dashboard does is also available through the [admin API](Admin-AP
 | Setting | Default | Meaning |
 |---|---|---|
 | **Time zone** | `UTC` | IANA time zone used for [quiet hours](Routing-Rules#quiet-hours), for example `Europe/Berlin`. The dashboard only accepts valid names. |
-| **Keep alert log for (days)** | `30` | How long alert log entries should be kept, from 1 to 365 days. Removing old entries is the job of a scheduled task that is not part of the current release, so entries are currently kept. |
+| **Keep alert log for (days)** | `30` | How many days of alert history to keep, from 1 to 365. The [daily cleanup](#scheduled-jobs) removes older log entries. |
 
 Flarehook caches sources, rules and settings for up to 10 seconds per Worker instance. Changes made in the dashboard apply at once on the instance that saved them, and within 10 seconds everywhere else.
+
+## Scheduled jobs
+
+`wrangler.jsonc` declares two cron triggers:
+
+```jsonc
+"triggers": { "crons": ["*/5 * * * *", "0 4 * * *"] }
+```
+
+Wrangler creates them on deploy, and they appear in the Worker's settings in the Cloudflare dashboard. Times are in UTC.
+
+**Every 5 minutes**, in this order:
+
+1. **Held flap alerts.** Firing alerts held back by [flap damping](Deduplication#flap-damping) are delivered once their cooldown has passed, unless a recovery cancelled them in the meantime.
+2. **Quiet hours digests.** Alerts queued during quiet hours are sent once the rule's quiet window has ended. See [Digests](Routing-Rules#digests).
+3. **Retries.** Deliveries that failed with a timeout, a network error, `429` or a `5xx` response are tried again. See [Retries](Troubleshooting#retries).
+
+One run makes at most 30 outbound requests, to stay well below the Workers Free plan's 50 subrequests per invocation. Work that does not fit waits for the next run.
+
+**Daily at 04:00 UTC**, a cleanup removes:
+
+| Data | Removed when older than |
+|---|---|
+| Alert log entries | The **Keep alert log for (days)** setting |
+| Deduplication state for resolved and info alerts | The retention setting, but at least 30 days |
+| Deduplication state for firing alerts | 365 days, so a recovery is still recognized after a long outage |
+| Digest queue rows | 7 days |
+| Retry rows | 2 days |
+
+State that still holds a flap alert waiting for delivery is never removed.
+
+Cron triggers do not run during `pnpm dev`.
 
 ## Updating
 

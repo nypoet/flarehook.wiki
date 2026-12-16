@@ -50,6 +50,7 @@ Sources, destinations and routing rules are managed in a web dashboard served by
 ## Reference
 
 - [Admin API](Admin-API)
+- [Limits and hardening](Limits-and-Hardening)
 
 ## Help
 

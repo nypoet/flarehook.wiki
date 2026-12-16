@@ -14,11 +14,11 @@ Yes. Open the Worker's URL in a browser. You manage sources, destinations, routi
 
 ## Are digests sent?
 
-Not yet. Alerts in quiet hours with the `digest` action are queued, but sending the digest is a scheduled job that is not part of the current release. See [Routing rules](Routing-Rules#drop-or-digest).
+Yes. Alerts queued during quiet hours are sent as one digest message per rule and destination within five minutes after the quiet window ends. See [Digests](Routing-Rules#digests).
 
 ## Are failed deliveries retried?
 
-Not in the current release. Failures are recorded in the alert log with the error from the destination. See [Troubleshooting](Troubleshooting#deliveries-fail).
+Yes, when the failure may be temporary: timeouts, network errors, `429` and `5xx` responses. A delivery is tried up to five times in total over about 75 minutes. See [Retries](Troubleshooting#retries).
 
 ## Can my homelab services reach Flarehook without opening ports?
 
@@ -46,7 +46,7 @@ No. The token is shown once, when the source is created. Use **New token** on th
 
 ## Why did I get a recovery for an alert I never saw?
 
-The alert was probably queued for a digest during quiet hours. Queued alerts count as notified, so the recovery is delivered later, while digests themselves are not sent yet. Alerts that quiet hours drop do not count, and their recoveries are not sent. See [Quiet hours and deduplication](Routing-Rules#quiet-hours-and-deduplication).
+The alert was probably queued for a digest during quiet hours, and the recovery arrived after the quiet window ended. Queued alerts count as notified, so the recovery is delivered right away, while the firing alert waits in the digest until the next scheduled run. Alerts that quiet hours drop do not count, and their recoveries are not sent. See [Quiet hours and deduplication](Routing-Rules#quiet-hours-and-deduplication).
 
 ## Why do I not get a message for successful backups?
 

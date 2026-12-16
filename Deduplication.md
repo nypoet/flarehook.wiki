@@ -93,8 +93,11 @@ A service that goes down, up, down, up in quick succession would otherwise send 
 2. It comes back. The recovery is delivered (recoveries always are).
 3. It goes down again within the cooldown, counted from the recovery. This firing alert is **held**: it is stored in `pending_json` with a due time at the end of the cooldown, and logged as `deduplicated`.
 4. If the service recovers before the held alert is delivered, the recovery cancels the held alert. Nothing more is sent.
+5. If no recovery arrives, the held alert is delivered once the cooldown has passed. A [scheduled job](Installation#scheduled-jobs) checks for due held alerts every five minutes, so delivery can come up to five minutes after the cooldown ends.
 
-A held alert is meant to be delivered once the cooldown has passed, if it is still current. That delivery is the job of a scheduled task that is not part of the current release, so held alerts are currently not delivered on their own. The next firing alert for the same fingerprint that arrives after the cooldown is delivered as usual.
+A released held alert goes through the routing rules as they are at that moment, and appears in the alert log as a normal entry. Its suppressed count covers the repeats held back before it, not the held alert itself.
+
+Only the latest held alert per fingerprint is kept: another firing alert within the same cooldown replaces it.
 
 Flap damping only applies after a recovery. A firing alert that follows an `info` notification for the same fingerprint is delivered, even within the cooldown. For example, an Uptime Kuma monitor that leaves maintenance and goes down at once is reported right away.
 

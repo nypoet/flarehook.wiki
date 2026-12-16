@@ -7,7 +7,8 @@ Start with the response the service got from Flarehook, then check the alert log
 Every alert that gets past authentication and parsing is written to the alert log. Open the **Alert log** page of the dashboard: new entries appear every few seconds while the tab is open.
 
 - Filter by source, severity and result with the selectors at the top.
-- Click an entry to see its message, fingerprint and the result for each destination (**delivered**, **failed** with the error, or **queued**).
+- Click an entry to see its message, fingerprint and the result for each destination: **delivered** (with "after N attempts" when it took retries), **retrying**, **failed** with the error, or **queued**.
+- Quiet hours digests appear as their own entries with the source `digest`.
 - **Show raw payload** appears when the source has **Store raw payloads** turned on. Turn it on while setting up a source to see exactly what the service sends.
 - **Load older** pages back through older entries.
 
@@ -54,6 +55,12 @@ The path must be `/ingest/<slug>` and the method must be `POST`. A `GET` or `PUT
 
 The body is over 256 KiB. Reduce what the service sends, for example with a smaller custom body.
 
+## 429 too many requests
+
+The [built-in rate limit](Limits-and-Hardening#built-in-rate-limit) allows 120 requests per minute per source and client IP address. A sender that goes over it gets `429` with `Retry-After: 60`. A service that legitimately sends more than that needs a higher limit in `wrangler.jsonc`; a service that suddenly sends far more is usually stuck in a loop.
+
+If you added a [WAF rate limiting rule](Limits-and-Hardening#waf-rate-limiting-rule), requests it blocks get a Cloudflare error page instead and never show up in Flarehook's logs.
+
 ## Accepted but nothing arrived
 
 Check the result in the **Alert log**, or the `action` in the `202` response.
@@ -93,7 +100,9 @@ Either quiet hours with **Drop the notification** applied, or the matching rules
 
 ### queued digest
 
-The alert was queued for a digest during quiet hours. Digest delivery is not part of the current release, so queued alerts are not sent yet. Use **Drop the notification**, or turn on **Send critical alerts anyway**, if you need different behavior now.
+The alert was queued for a digest during quiet hours. The digest is sent within five minutes after the rule's quiet window ends, as a separate log entry with the source `digest`. See [Digests](Routing-Rules#digests).
+
+If no digest arrives after the window ends, check that the destination is still enabled (alerts queued for a disabled destination are discarded) and look for a `digest` entry with the result `failed`.
 
 ## Deliveries fail
 
@@ -113,7 +122,23 @@ failed  Discord  Discord returned 404: {"message": "Unknown Webhook", "code": 10
 
 To check a destination without waiting for a real alert, use **Send test alert** on the **Destinations** page.
 
-Failed deliveries are not retried in the current release. The alert still counts as notified for deduplication, so its repeats are held back for the cooldown.
+The alert still counts as notified for deduplication whether or not delivery worked, so its repeats are held back for the cooldown.
+
+### Retries
+
+Deliveries that may work later are retried by the [scheduled job](Installation#scheduled-jobs):
+
+| Retried | Not retried |
+|---|---|
+| Network errors and timeouts (no answer within 10 seconds) | `4xx` responses other than `429`, such as `400`, `401`, `403`, `404` |
+| `429 Too Many Requests` | Invalid destination settings or a decryption error |
+| `5xx` server errors | Email errors |
+
+A delivery is tried at most 5 times in total. After the first failure, the next attempts follow about 5, 10, 20 and 40 minutes apart. Because the job runs every five minutes, each attempt can come up to five minutes later than that.
+
+While retries are pending, the alert log shows the destination as **retrying** with the last error. When a retry succeeds, the entry changes to **delivered** "after N attempts", and the result of the entry is recalculated (for example from `failed` to `sent`). When the last attempt fails, the destination is shown as **failed** with the final error.
+
+Retries stop with the error `Destination was removed or disabled` if you delete or disable the destination in the meantime. Retry rows older than 2 days are removed by the daily cleanup.
 
 Common errors:
 
@@ -132,7 +157,7 @@ Common errors:
 ## Telegram
 
 - **`can't parse entities`**: Flarehook escapes all MarkdownV2 characters, so this should not happen. Report it with the alert's title and message.
-- **`message is too long`**: the alert message is shortened so the text fits Telegram's limit, but tag values are not. An alert with very long tag values can still be too long. See [Telegram](Telegram#limits).
+- **`message is too long`**: Flarehook keeps the whole message within Telegram's 4096-character limit, so this should not happen. Report it with the alert's title, message and tags.
 - **`chat not found`**: the chat ID is wrong, or the bot has not been started in that chat or added to the group.
 - **Messages land in the wrong topic**: set **Topic ID** on the destination.
 

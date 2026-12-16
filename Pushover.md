@@ -12,7 +12,10 @@ On the **Destinations** page of the dashboard, click **Add destination**, enter 
 | **User or group key** | `userKey` | yes | Your user key, or a group key |
 | **Device** | `device` | no | Send to one device only, by device name |
 | **Use emergency priority for critical alerts** | `emergencyForCritical` | no | `true` to send critical alerts with emergency priority. Default `false`. |
-| (API only) | `sounds` | no | Sound per alert type: keys `critical`, `warning`, `info`, `resolved` |
+| **Sound for critical alerts** | `sounds.critical` | no | Sound for critical alerts. Empty uses the default sound. |
+| **Sound for warnings** | `sounds.warning` | no | Sound for warnings |
+| **Sound for info alerts** | `sounds.info` | no | Sound for info alerts |
+| **Sound for recoveries** | `sounds.resolved` | no | Sound for resolved alerts |
 
 The JSON below is the `config` object used by the [admin API](Admin-API#destinations).
 
@@ -30,7 +33,7 @@ The JSON below is the `config` object used by the [admin API](Admin-API#destinat
 
 In the API, `emergencyForCritical` must be the JSON value `true`. Any other value, including the string `"true"`, is treated as `false`.
 
-The dashboard has no field for `sounds`. Set them with a `PATCH` to [`/api/admin/destinations/:id`](Admin-API#patch-apiadmindestinationsid). Saving the destination in the dashboard later keeps them.
+The sound fields suggest Pushover's built-in sound names as you type (`pushover`, `bike`, `bugle`, `cashregister`, `classical`, `cosmic`, `falling`, `gamelan`, `incoming`, `intermission`, `magic`, `mechanical`, `pianobar`, `siren`, `spacealarm`, `tugboat`, `alien`, `climb`, `persistent`, `echo`, `updown`, `vibrate` and `none`). You can also type the name of a custom sound uploaded to your Pushover account. Leave a field empty to use the default sound.
 
 After saving, **Application token** and **User or group key** are never shown again. When you edit the destination, leave the field as it is to keep the stored value, or type a new one.
 
@@ -41,7 +44,7 @@ Use **Send test alert** on the destination's card to check the settings. It send
 1. Log in at pushover.net. Your **user key** is shown on the main page.
 2. Under **Your Applications**, create an application (for example "Flarehook") and copy its **API token**.
 3. For `device`, use a device name from your device list.
-4. For `sounds`, use sound names from Pushover's API documentation, for example `pushover`, `siren`, `magic` or `none`. Sounds you leave out use your device default.
+4. For the sound fields, pick a suggested name or see Pushover's API documentation for the full list. Sounds you leave empty use your default sound.
 
 ## Message format
 

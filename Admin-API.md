@@ -265,6 +265,8 @@ Unknown `severity` and `action` values are ignored rather than rejected.
 }
 ```
 
+Each item in `destinations` has `id`, `name`, `type` and `ok`, plus `error` for failures, `retrying: true` while [retries](Troubleshooting#retries) are pending, `attempts` once a retried delivery has finished, and `queued: true` for digest entries.
+
 `next_before` is the `id` of the last entry when the page is full, and `null` otherwise. Pass it as `before` to get the next page.
 
 To follow new entries, remember the highest `id` you have seen and request `?since=<id>`. The dashboard's **Alert log** does this every five seconds.

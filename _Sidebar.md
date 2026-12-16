@@ -28,5 +28,6 @@
 
 **Reference**
 - [Admin API](Admin-API)
+- [Limits and hardening](Limits-and-Hardening)
 - [Troubleshooting](Troubleshooting)
 - [FAQ](FAQ)

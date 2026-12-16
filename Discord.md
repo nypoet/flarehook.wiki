@@ -76,4 +76,4 @@ Resolved alerts are always green. Other alerts use the color of their severity.
 
 Longer text is cut and ends with `…`.
 
-Discord rate limits webhooks. A rate-limited or failed request is recorded as a failed delivery in the alert log (for example `Discord returned 429`). Failed deliveries are not retried in the current release. See [Troubleshooting](Troubleshooting#deliveries-fail).
+Discord rate limits webhooks. A rate-limited request (`Discord returned 429`) or a Discord server error is [retried](Troubleshooting#retries) up to four more times over about 75 minutes. Other errors, such as `404` for a deleted webhook, are not retried.

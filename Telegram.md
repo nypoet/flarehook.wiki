@@ -69,9 +69,17 @@ MarkdownV2 treats these characters as formatting: `_` `*` `[` `]` `(` `)` `~` ``
 
 ## Limits
 
-- The alert message is cut to 1500 characters before escaping. Escaping can at most double its length, so together with the title (at most 256 characters) the text stays under Telegram's 4096-character limit, even for messages full of dots, dashes or `=` signs such as a Proxmox backup log.
-- Tag values and the URL are not shortened. Alerts with very long tag values can still exceed the limit; Telegram then answers `400` with `message is too long` and the delivery is logged as failed.
-- Only the first 15 tags are shown.
+Telegram rejects messages longer than 4096 characters. Flarehook builds every message to stay within that limit, counting the backslashes that MarkdownV2 escaping adds:
+
+| Part | Limit |
+|---|---|
+| Title | 512 characters after escaping |
+| Tags | First 15 tags. Names up to 64 characters after escaping, values up to 200 characters. |
+| Source line | 256 characters after escaping |
+| `Open` link | Left out when the URL is longer than 2048 characters |
+| Message | Whatever room the other parts leave |
+
+Text that is cut ends with `…`. If many long tags still leave the message over the limit, the tags are left out and the message text gets their room.
 
 Common errors from Telegram:
 

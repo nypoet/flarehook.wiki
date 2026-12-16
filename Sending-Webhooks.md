@@ -62,7 +62,7 @@ Flarehook accepts:
 - A JSON body. The `Content-Type` header is not checked, so `application/json`, `text/plain` or no content type all work as long as the body is valid JSON.
 - A form body, either `application/x-www-form-urlencoded` or `multipart/form-data`, with the JSON in a text field named `payload` or `data`. If both are present, `payload` is used. File uploads are not read.
 
-The body can be at most 256 KiB. Larger requests are rejected with `413`, based on the `Content-Length` header or the actual body size.
+The body can be at most 256 KiB. Larger requests are rejected with `413`, based on the `Content-Length` header or the actual body size. Other limits are listed on [Limits and hardening](Limits-and-Hardening).
 
 ## Responses
 
@@ -74,9 +74,10 @@ The body can be at most 256 KiB. Larger requests are rejected with `413`, based 
 | `401` | `{"error":"unauthorized"}` | Missing or wrong token, unknown slug, or disabled source |
 | `404` | `{"error":"not found"}` | Wrong path or method |
 | `413` | `{"error":"payload too large"}` | Body over 256 KiB |
+| `429` | `{"error":"rate limit exceeded"}` | More than 120 requests per minute for this source from one IP address. Sent with `Retry-After: 60`. See [Limits and hardening](Limits-and-Hardening#built-in-rate-limit). |
 | `500` | `{"error":"source has an unknown adapter type"}` | The source's `adapter_type` is not one of the supported values |
 
-Unknown slugs and wrong tokens get the same `401` response, so the response does not reveal which slugs exist. The token is checked before the body is read.
+Unknown slugs and wrong tokens get the same `401` response, so the response does not reveal which slugs exist. The rate limit is checked first, then the token, and only then is the body read.
 
 ### The `action` field
 
