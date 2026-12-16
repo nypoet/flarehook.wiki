@@ -194,11 +194,11 @@ The Worker log (`pnpm exec wrangler tail`) has the full error for each failure.
 
 ## Local development
 
-`DEV_BYPASS_AUTH=true` in `.dev.vars` skips sign-in. You are signed in as `dev@localhost`.
+`DEV_BYPASS_AUTH=true` in `.dev.vars` skips sign-in. It is commented out in `.dev.vars.example`; uncomment it in your `.dev.vars` to use it. You are then signed in as `dev@localhost`.
 
 It only works for requests whose hostname is `localhost`, `127.0.0.1` or `[::1]`. On any other hostname, including a deployed Worker, it is ignored, so a variable set by mistake does not open the admin API. Still, do not set it on a deployed Worker.
 
-To test OIDC locally, remove `DEV_BYPASS_AUTH` from `.dev.vars` and add `AUTH_MODE=oidc`, the OIDC variables, `OIDC_CLIENT_SECRET` and `SESSION_SECRET` there. Local development reads its variables from `.dev.vars`, not from the Cloudflare dashboard. The redirect URI is then `http://localhost:<port>/auth/callback`.
+To test OIDC locally, comment out `DEV_BYPASS_AUTH` in `.dev.vars` and add `AUTH_MODE=oidc`, the OIDC variables, `OIDC_CLIENT_SECRET` and `SESSION_SECRET` there. Local development reads its variables from `.dev.vars`, not from the Cloudflare dashboard. The redirect URI is then `http://localhost:<port>/auth/callback`.
 
 ## Cross-origin requests
 

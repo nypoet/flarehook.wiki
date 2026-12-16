@@ -9,6 +9,8 @@ Flarehook runs as a single Cloudflare Worker with a D1 database. It fits within 
 - pnpm (the repository pins the version in `package.json`; `corepack enable` installs the matching one)
 - `openssl` or another way to generate a random key
 
+Node.js, pnpm and `openssl` are needed to run Flarehook locally or deploy from your machine. With the [Deploy to Cloudflare button](#deploy-to-cloudflare-button) you need a Cloudflare account, a GitHub account and a way to generate the key.
+
 For [email destinations](Email) you also need a domain on Cloudflare with Email Routing enabled.
 
 ## Get the code
@@ -27,36 +29,61 @@ pnpm db:migrate:local
 pnpm dev
 ```
 
-Edit `.dev.vars` before starting and set `CHANNEL_SECRET_KEY` to a random value (see [below](#channel_secret_key)). Do not commit this file.
+Before starting, edit `.dev.vars`:
+
+- Set `CHANNEL_SECRET_KEY` to a random value (see [below](#channel_secret_key)).
+- Uncomment `DEV_BYPASS_AUTH=true` to skip the dashboard sign-in while developing.
+
+Do not commit `.dev.vars`.
 
 `pnpm db:migrate:local` applies the migrations in `migrations/` to a local D1 database stored under `.wrangler/`. `pnpm dev` starts Vite with the Worker running in the local Workers runtime. Open the local address Vite prints to use the dashboard. The ingest endpoint is at `/ingest/<source slug>` on the same address.
 
-The example `.dev.vars` sets `DEV_BYPASS_AUTH=true`, which skips the dashboard sign-in for requests to `localhost`, `127.0.0.1` or `[::1]`. It has no effect on any other host. See [Authentication](Authentication#local-development).
+`DEV_BYPASS_AUTH=true` skips the dashboard sign-in for requests to `localhost`, `127.0.0.1` or `[::1]`. It has no effect on any other host. It is commented out in `.dev.vars.example`, so sign-in is required until you uncomment it. See [Authentication](Authentication#local-development).
 
 ## Deploy
+
+There are two ways to deploy: the Deploy to Cloudflare button, or from your machine with Wrangler. Both end with the same Worker, D1 database and cron triggers. In both cases you then set up sign-in (see [After deploying](#after-deploying)).
+
+### Deploy to Cloudflare button
+
+The README has a **Deploy to Cloudflare** button. It:
+
+1. Copies the Flarehook repository to your GitHub account.
+2. Creates the D1 database.
+3. Asks for `CHANNEL_SECRET_KEY`. Generate it with `openssl rand -base64 32` and keep a copy (see [CHANNEL_SECRET_KEY](#channel_secret_key)).
+4. Builds and deploys the Worker with Workers Builds, using the project's build and deploy scripts.
+
+Your copy of the repository is connected to the Worker through Workers Builds, so pushes to its main branch deploy again. See [Updating a button install](#updating-a-button-install).
+
+### Deploy from your machine
 
 ```sh
 pnpm exec wrangler login
 pnpm run deploy
-pnpm exec wrangler d1 migrations apply DB --remote
 openssl rand -base64 32 | pnpm exec wrangler secret put CHANNEL_SECRET_KEY
 ```
 
 What each step does:
 
 1. `wrangler login` authorizes Wrangler against your Cloudflare account.
-2. `pnpm run deploy` builds the project and runs `wrangler deploy`. On the first deploy, Wrangler creates the D1 database (see [The D1 database](#the-d1-database)). The deploy also registers the two cron triggers for the [scheduled jobs](#scheduled-jobs) and the ingest [rate limit](Limits-and-Hardening#built-in-rate-limit).
-3. `wrangler d1 migrations apply DB --remote` creates the tables in the remote database. `pnpm db:migrate:remote` runs the same command. Run it again after updating Flarehook if the update adds migrations.
-4. `wrangler secret put CHANNEL_SECRET_KEY` stores the encryption key as a Worker secret.
+2. `pnpm run deploy` runs `vite build` and then `scripts/deploy.mjs`, which:
+   - finds the D1 database, or creates it if it does not exist (see [The D1 database](#the-d1-database)),
+   - applies the database migrations to the remote database,
+   - runs `wrangler deploy`, which also registers the two cron triggers for the [scheduled jobs](#scheduled-jobs) and the ingest [rate limit](Limits-and-Hardening#built-in-rate-limit).
+3. `wrangler secret put CHANNEL_SECRET_KEY` stores the encryption key as a Worker secret. Only needed once.
 
-Then set up sign-in for the dashboard and admin API. Until you do, the dashboard loads but every admin request fails. Choose one:
+You do not need to apply migrations separately. `pnpm db:migrate:remote` (`wrangler d1 migrations apply DB --remote`) still exists and is harmless to run; Wrangler only applies migrations that have not run yet.
+
+### After deploying
+
+Set up sign-in for the dashboard and admin API. Until you do, the dashboard loads but every admin request fails. Choose one:
 
 - **Cloudflare Access** (`AUTH_MODE` set to `access`, the default): put the hostname behind an Access application and set `ACCESS_TEAM_DOMAIN` and `ACCESS_AUD`.
 - **OpenID Connect** (`AUTH_MODE` set to `oidc`): sign in through your own identity provider, such as Authentik, Authelia, Keycloak, Pocket ID or Google.
 
 Both are described on the [Authentication](Authentication) page.
 
-Wrangler prints the Worker's URL, for example `https://flarehook.example.workers.dev`. To check that it is running:
+The deploy output shows the Worker's URL, for example `https://flarehook.example.workers.dev`. To check that it is running:
 
 ```sh
 curl https://flarehook.example.workers.dev/api/health
@@ -65,6 +92,8 @@ curl https://flarehook.example.workers.dev/api/health
 ```json
 {"status":"ok"}
 ```
+
+To serve Flarehook on your own domain instead of `workers.dev`, add a custom domain to the Worker in the Cloudflare dashboard. A custom domain is also needed for [WAF rate limiting rules](Limits-and-Hardening#waf-rate-limiting-rule).
 
 ## CHANNEL_SECRET_KEY
 
@@ -75,7 +104,7 @@ Destination settings (webhook URLs, bot tokens, API keys) are stored in D1 encry
 - Changing it makes every existing destination fail to decrypt. The **Destinations** page then shows `Stored config cannot be decrypted. Check CHANNEL_SECRET_KEY.` for each one, and deliveries to them fail until you edit them and enter their settings again.
 - If the secret is missing, every delivery fails with `CHANNEL_SECRET_KEY is not configured`.
 
-For local development, set it in `.dev.vars`. For a deployed Worker, set it with `wrangler secret put`.
+For local development, set it in `.dev.vars`. For a deployed Worker, the Deploy to Cloudflare button asks for it, or you set it with `wrangler secret put`. It can also be changed later in the Worker's **Variables and Secrets** settings.
 
 ## The D1 database
 
@@ -91,7 +120,14 @@ For local development, set it in `.dev.vars`. For a deployed Worker, set it with
 ]
 ```
 
-When you deploy from your machine, Wrangler provisions the database on the first deploy.
+`scripts/deploy.mjs` (run by `pnpm run deploy` and by the release workflow) works on the build output, `dist/<worker>/wrangler.json`:
+
+- If the build output has a `database_id`, for example because you pinned one in `wrangler.jsonc`, that database is used.
+- Otherwise the database is looked up by name in your account and created if it does not exist. Its ID is written into the build output only. The committed `wrangler.jsonc` is not changed.
+
+The name is `database_name` from the config (`flarehook`). Set the `D1_DATABASE_NAME` environment variable when running the script to use another name, for example for a [second instance](FAQ#can-i-run-more-than-one-flarehook).
+
+The script then applies migrations to that database and deploys.
 
 ### Using an existing database
 
@@ -108,16 +144,19 @@ To bind a database you already have, add its ID to the `d1_databases` entry in y
 
 `pnpm exec wrangler d1 list` shows the names and IDs of your databases.
 
+### Backups
+
+D1 keeps a point-in-time history of your database (Time Travel). For a file you can keep yourself, export the database:
+
+```sh
+pnpm exec wrangler d1 export flarehook --remote --output flarehook-backup.sql
+```
+
+The export contains sources (token hashes only), destinations (encrypted with `CHANNEL_SECRET_KEY`), routing rules, settings, alert state and the alert log. To restore destinations from it you also need the same `CHANNEL_SECRET_KEY`.
+
 ### Release workflow
 
-`.github/workflows/deploy.yml` deploys when a GitHub release is published, or when run manually. It:
-
-1. Installs dependencies, runs the tests and builds the project.
-2. Runs `scripts/resolve-d1.mjs`, which looks up the D1 database by name, creates it if it does not exist, and writes its ID into the build output (`dist/<worker>/wrangler.json`). The committed `wrangler.jsonc` is not changed.
-3. Applies migrations to the remote database.
-4. Deploys with the generated config.
-
-The script uses the `database_name` from the config. If the `D1_DATABASE_NAME` environment variable is set when the script runs, that name is used instead.
+`.github/workflows/deploy.yml` is the workflow used for the project's own deployment. It runs when a GitHub release is published, or when started manually. It installs dependencies, runs the tests, builds the project and then runs `node scripts/deploy.mjs`, the same script `pnpm run deploy` uses.
 
 The workflow needs two secrets in a GitHub environment named `production`:
 
@@ -126,7 +165,7 @@ The workflow needs two secrets in a GitHub environment named `production`:
 | `CLOUDFLARE_API_TOKEN` | An API token that can deploy Workers and manage D1 |
 | `CLOUDFLARE_ACCOUNT_ID` | Your Cloudflare account ID |
 
-The job only runs in the `nypoet/flarehook` repository. In a fork, change the `if:` condition on the `deploy` job to your repository name.
+The job only runs in the `nypoet/flarehook` repository. In a fork or copy, change the `if:` condition on the `deploy` job to your repository name.
 
 ## Email settings
 
@@ -162,7 +201,7 @@ Instance settings that are not managed in the Flarehook dashboard are Worker var
 
 Set variables as **Text** variables in **Workers & Pages → flarehook → Settings → Variables and Secrets** in the Cloudflare dashboard. Set secrets there as **Secret**, or with `pnpm exec wrangler secret put <NAME>`. Changes take effect without a new deploy.
 
-`wrangler.jsonc` sets `"keep_vars": true`, so `pnpm run deploy` and the release workflow keep the variables you set in the dashboard. Variables you leave unset use the defaults in the code: `AUTH_MODE` is `access`, `OIDC_SCOPES` is `openid email profile` and `OIDC_GROUPS_CLAIM` is `groups`. The authentication settings are explained on the [Authentication](Authentication) page.
+`wrangler.jsonc` sets `"keep_vars": true`, so `pnpm run deploy`, Workers Builds deploys from a button install and the release workflow keep the variables you set in the dashboard. Variables you leave unset use the defaults in the code: `AUTH_MODE` is `access`, `OIDC_SCOPES` is `openid email profile` and `OIDC_GROUPS_CLAIM` is `groups`. The authentication settings are explained on the [Authentication](Authentication) page.
 
 ## Using the dashboard
 
@@ -221,11 +260,31 @@ Cron triggers do not run during `pnpm dev`.
 
 ## Updating
 
+### From your machine
+
 ```sh
 git pull
 pnpm install
 pnpm run deploy
-pnpm exec wrangler d1 migrations apply DB --remote
 ```
 
-Wrangler only applies migrations that have not run yet.
+`pnpm run deploy` applies any new migrations before deploying. Wrangler only applies migrations that have not run yet.
+
+Check the [changelog](https://github.com/nypoet/flarehook/blob/main/CHANGELOG.md) before updating.
+
+### Updating a button install
+
+The Deploy to Cloudflare button creates a copy of the repository in your GitHub account, not a fork, so GitHub's **Sync fork** button is not available. Workers Builds deploys your copy whenever you push to it, so to update, merge the upstream changes into your copy and push:
+
+```sh
+git clone https://github.com/<your account>/<your copy>.git
+cd <your copy>
+git remote add upstream https://github.com/nypoet/flarehook.git
+git fetch upstream
+git merge upstream/main
+git push
+```
+
+The first merge may need `--allow-unrelated-histories` if your copy does not share history with the upstream repository. If you have not changed anything in your copy, the merge has no conflicts.
+
+The push starts a new build and deploy, which also applies new migrations.
