@@ -2,8 +2,6 @@
 
 Sends each alert as a Signal message through your own [signal-cli-rest-api](https://github.com/bbernhard/signal-cli-rest-api) server, to phone numbers or Signal groups.
 
-The Signal destination is new in version 1.2.0. It is tested against the signal-cli-rest-api interface but has not yet been run against a live server; report problems in the [issue tracker](https://github.com/nypoet/flarehook/issues).
-
 ## Setup
 
 Run signal-cli-rest-api:
